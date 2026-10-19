@@ -1,0 +1,2 @@
+- States and events as discriminated unions on a `kind`/`type` field; the transition is a `switch` with an `assertNever` default.
+- If the repo already uses XState, model the machine there instead; do not introduce XState otherwise.

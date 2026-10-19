@@ -1,0 +1,3 @@
+- Expected business failures (not found, invalid, not allowed, conflict) are returned as typed errors, never thrown.
+- Infrastructure faults (database down, timeouts) stay exceptions and are handled at the shell or by the global handler.
+- Translate errors to the outside world (HTTP Problem Details, messages) in exactly one place.

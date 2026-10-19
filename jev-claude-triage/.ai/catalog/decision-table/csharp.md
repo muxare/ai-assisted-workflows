@@ -1,0 +1,2 @@
+- Rows as an `ImmutableArray` of records (`record Rule(Predicate<Input> When, Outcome Then)` or field-level conditions). Keep the table in a static class next to the evaluator.
+- If rules are configuration-driven, parse the config into the same records at startup; invalid config fails fast.

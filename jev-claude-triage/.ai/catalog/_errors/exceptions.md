@@ -1,0 +1,2 @@
+- This change has no expected business failure paths. Do not introduce Result types for it.
+- Let infrastructure exceptions propagate to the existing global handler; catch only where you can actually recover, and never swallow exceptions.

@@ -1,0 +1,273 @@
+<title>Strategy Triage Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700&family=Source+Sans+3:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single reading column, graph full-width, two job panels side by side, reference tables below */
+:root {
+  --bg: #f5f6f8;
+  --surface: #ffffff;
+  --fg: #1b2230;
+  --muted: #5a6577;
+  --line: #d9dee6;
+  --accent: #2f5bd3;
+  --code: #e8ecf2;   --code-ink: #2c3a52;
+  --jev: #d8f0ec;    --jev-ink: #136b5e;
+  --claude: #f6e3d6; --claude-ink: #9a4a1f;
+  --human: #f6dde3;  --human-ink: #a1304f;
+  --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12161d; --surface: #1a2029; --fg: #e4e8ef; --muted: #9aa5b6; --line: #2c3442; --accent: #7d9cf0;
+    --code: #263041; --code-ink: #c3cde0; --jev: #16362f; --jev-ink: #7fd6c6;
+    --claude: #3a2618; --claude-ink: #f0b48e; --human: #3a1d26; --human-ink: #f29ab2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12161d; --surface: #1a2029; --fg: #e4e8ef; --muted: #9aa5b6; --line: #2c3442; --accent: #7d9cf0;
+  --code: #263041; --code-ink: #c3cde0; --jev: #16362f; --jev-ink: #7fd6c6;
+  --claude: #3a2618; --claude-ink: #f0b48e; --human: #3a1d26; --human-ink: #f29ab2;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.55 var(--f-body); }
+.wrap { max-width: 1080px; margin: 0 auto; padding-inline: 20px; padding-block: 40px 64px; display: grid; gap: 44px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); font-weight: 700; letter-spacing: -0.01em; }
+h2 { font-size: 1.35rem; font-weight: 700; }
+h3 { font-size: 1.02rem; font-weight: 700; }
+p { margin: 0; max-width: 68ch; }
+section { display: grid; gap: 16px; min-width: 0; }
+.lead { color: var(--muted); font-size: 1.1rem; }
+.eyebrow { font: 500 0.75rem/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); }
+header { display: grid; gap: 14px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px; padding: 0; margin: 4px 0 0; list-style: none; }
+.chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: 0.9rem; font-weight: 600; border: 1px solid transparent; }
+.chip small { font-weight: 400; opacity: 0.85; }
+.k-code { background: var(--code); color: var(--code-ink); }
+.k-jev { background: var(--jev); color: var(--jev-ink); }
+.k-claude { background: var(--claude); color: var(--claude-ink); }
+.k-human { background: var(--human); color: var(--human-ink); }
+.graph { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 20px; overflow-x: auto; }
+.graph pre.mermaid { margin: 0; display: flex; justify-content: center; min-width: 640px; background: transparent; }
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.94rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+th { font: 600 0.74rem/1.2 var(--f-mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); background: var(--bg); }
+tr:last-child td { border-bottom: 0; }
+td:first-child { white-space: nowrap; font-weight: 600; }
+.who { display: inline-block; padding: 1px 8px; border-radius: 6px; font: 500 0.8rem/1.6 var(--f-mono); white-space: nowrap; }
+code, .mono { font-family: var(--f-mono); font-size: 0.86em; }
+td code, p code, li code { background: var(--code); color: var(--code-ink); padding: 1px 5px; border-radius: 4px; }
+.jobs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.job { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; display: grid; gap: 10px; align-content: start; min-width: 0; }
+.job .perm { font: 500 0.78rem var(--f-mono); color: var(--muted); }
+.job ul { margin: 0; padding-left: 18px; display: grid; gap: 4px; }
+.arrow { font: 500 0.82rem var(--f-mono); color: var(--muted); }
+pre.tree { margin: 0; padding: 16px 18px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto; font: 0.84rem/1.6 var(--f-mono); color: var(--fg); }
+pre.tree .c { color: var(--muted); }
+.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.two > div { display: grid; gap: 12px; align-content: start; min-width: 0; }
+ul.plain { margin: 0; padding-left: 18px; display: grid; gap: 6px; max-width: 68ch; }
+.note { color: var(--muted); font-size: 0.92rem; }
+</style>
+
+<div class="wrap">
+  <header>
+    <span class="eyebrow">ai-implement · GitHub Actions</span>
+    <h1>Strategy Triage Pipeline</h1>
+    <p class="lead">Label an issue or PR with <code>ai-implement</code>. Code and Jev narrow the catalog to one or two structures and strategies for the languages involved, Jev picks the Claude model, and <code>claude -p</code> implements with only those instructions loaded.</p>
+    <ul class="legend" aria-label="Legend">
+      <li class="chip k-code">Code <small>rules, thresholds, checks</small></li>
+      <li class="chip k-jev">Jev <small>bounded judgments + probabilities</small></li>
+      <li class="chip k-claude">Claude <small>writes code, fallback decisions</small></li>
+      <li class="chip k-human">Human <small>trigger and hand-back</small></li>
+    </ul>
+  </header>
+
+  <section aria-labelledby="graph-h">
+    <h2 id="graph-h">Process graph</h2>
+    <div class="graph">
+<pre class="mermaid">
+flowchart TD
+  T([Label ai-implement on issue or PR]) --> C0
+  subgraph TRIAGE["Job 1 · triage · contents: read"]
+    C0["0 · Context&lt;br/&gt;languages, frameworks, files, diff, labels"]
+    C0 -->|no supported language| H
+    C0 --> F1a["1a · Language filter&lt;br/&gt;catalog ∩ detected languages"]
+    F1a --> F1b{{"1b · Jev filter&lt;br/&gt;noul relevant? per entry&lt;br/&gt;noul one atomic change?"}}
+    F1b -->|not atomic| H
+    F1b -->|"keep p ≥ 0.35, max 4 per kind"| S2{{"2 · Jev select&lt;br/&gt;choice strategy · structure · error style"}}
+    S2 -->|"winner + compatible runner-up"| R3
+    S2 -->|low confidence or conflict| E2(["2b · Claude haiku escalation&lt;br/&gt;validated against candidates"])
+    E2 -->|invalid| H
+    E2 --> R3{{"3 · Jev route&lt;br/&gt;score complexity 0-3 · noul risky?"}}
+    R3 -->|"architectural, no ai-allow-large"| H
+    R3 -->|"haiku / sonnet / opus, +1 tier if risky"| P4["4 · Compose&lt;br/&gt;rules per entry × language&lt;br/&gt;allowed tools, verify.sh"]
+  end
+  P4 --> I5
+  subgraph IMPLEMENT["Job 2 · implement · contents: write"]
+    I5(["5 · claude -p --model X&lt;br/&gt;selected rules only, scoped tools"])
+    I5 --> V6["6 · Verify&lt;br/&gt;build, tests, arch tests, linters"]
+    V6 -->|fail, once| RP(["6b · Repair&lt;br/&gt;claude -p --resume"])
+    RP --> V6
+    V6 --> C7{{"7 · Jev conform&lt;br/&gt;score per entry · noul scope creep"}}
+    C7 --> PB["8 · Publish&lt;br/&gt;PR ready or draft + decision record"]
+  end
+  H[/"Hand back: comment with reason and triage record"/]
+  classDef code fill:#e8ecf2,stroke:#5b6b82,color:#1b2433
+  classDef jev fill:#d8f0ec,stroke:#1f8a7a,color:#0b2f2a
+  classDef claude fill:#f6e3d6,stroke:#b8612f,color:#3d1d0b
+  classDef human fill:#f6dde3,stroke:#b03a5b,color:#3d0d1c
+  class C0,F1a,P4,V6,PB code
+  class F1b,S2,R3,C7 jev
+  class E2,I5,RP claude
+  class H,T human
+</pre>
+    </div>
+  </section>
+
+  <section aria-labelledby="stages-h">
+    <h2 id="stages-h">Who decides what</h2>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Stage</th><th>Actor</th><th>Question</th><th>Gate</th></tr></thead>
+        <tbody>
+          <tr><td>0 Context</td><td><span class="who k-code">code</span></td><td>Languages by share of changed files, path hints or repo; frameworks; label overrides</td><td>No supported language → hand back</td></tr>
+          <tr><td>1a Language filter</td><td><span class="who k-code">code</span></td><td>Which catalog entries support these languages?</td><td>–</td></tr>
+          <tr><td>1b Relevance</td><td><span class="who k-jev">Jev noul × N</span></td><td>Is entry X a natural fit? Is this one atomic change?</td><td>Atomic &lt; 0.6 → hand back. Keep relevance ≥ 0.35, max 4 per kind</td></tr>
+          <tr><td>2 Select</td><td><span class="who k-jev">Jev choice × 3</span></td><td>Strategy (or none), structure (or other), error style</td><td>Runner-up kept if p ≥ 0.25, ≥ half the winner's, and compatible. Confidence &lt; 0.6 or conflict → escalate</td></tr>
+          <tr><td>2b Escalate</td><td><span class="who k-claude">Claude haiku</span></td><td>Same choice, with reasoning</td><td>Filtered to candidates; invalid or conflicting → hand back</td></tr>
+          <tr><td>3 Route</td><td><span class="who k-jev">Jev score + noul</span></td><td>How complex (0–3)? Risky?</td><td>&gt; 2.5 needs <code>ai-allow-large</code>. Risk ≥ 0.6 → +1 tier. 3+ patterns → at least sonnet</td></tr>
+          <tr><td>4 Compose</td><td><span class="who k-code">code</span></td><td><code>common.md</code> + <code>&lt;lang&gt;.md</code> per entry, reference example if it exists, tools, verify script</td><td>–</td></tr>
+          <tr><td>5 Implement</td><td><span class="who k-claude">Claude (routed)</span></td><td>Write the change</td><td>Max turns per tier; only file tools + the language's build/test</td></tr>
+          <tr><td>6 Verify</td><td><span class="who k-code">code</span></td><td>Build, tests, architecture tests, linters</td><td>One repair round on the same session</td></tr>
+          <tr><td>7 Conform</td><td><span class="who k-jev">Jev score × N + noul</span></td><td>Does the diff follow each entry? Scope creep?</td><td>Score &lt; 1.5, creep &gt; 0.5 or verify failed → draft PR</td></tr>
+          <tr><td>8 Publish</td><td><span class="who k-code">code</span></td><td>Open a PR (issue) or comment (PR)</td><td>Decision record kept 90 days for evals</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="arch-h">
+    <h2 id="arch-h">Architecture</h2>
+    <p>Two jobs pass one artifact, the work dir. The Python package is a functional core with an imperative shell. Each stage is pure <code>questions()</code> → Jev → pure <code>decide()</code>, so CI, unit tests and evals run the same code.</p>
+    <div class="jobs">
+      <div class="job">
+        <h3>triage</h3>
+        <span class="perm">contents: read · issues/PRs: write (comments)</span>
+        <ul>
+          <li><code>python3 -m triage run</code> → stages 0–4</li>
+          <li>Writes <code>decision.json</code>, <code>system-prompt.md</code>, <code>user-prompt.md</code>, <code>verify.sh</code></li>
+          <li>Outputs <code>status</code>, <code>model</code>, <code>max_turns</code>, <code>allowed_tools</code>, <code>setups</code></li>
+        </ul>
+        <span class="arrow">→ artifact ai-triage-&lt;run&gt;</span>
+      </div>
+      <div class="job">
+        <h3>implement</h3>
+        <span class="perm">contents: write · runs only if status = proceed</span>
+        <ul>
+          <li>Installs only the toolchains the languages need</li>
+          <li><code>claude -p</code> → verify → repair once → <code>triage conform</code></li>
+          <li>PR (issue mode) or comment (PR mode), labelled with the chosen entries</li>
+        </ul>
+        <span class="arrow">→ artifact ai-decision-&lt;run&gt; (90 days)</span>
+      </div>
+    </div>
+<pre class="tree">.github/workflows/
+  ai-implement.yml         <span class="c">triage + implement jobs</span>
+  ai-triage-eval.yml       <span class="c">validate · unit tests · eval on every .ai/** change</span>
+.ai/
+  config.toml              <span class="c">thresholds, language toolchains, model tiers</span>
+  catalog/catalog.toml     <span class="c">entries: kind, languages, when, pairs_with, conflicts_with</span>
+  catalog/&lt;entry&gt;/common.md, &lt;lang&gt;.md
+  catalog/_errors/&lt;style&gt;.md
+  prompts/implement.md     <span class="c">system-prompt template</span>
+  prompts/select_escalation.md
+  triage/                  <span class="c">pure: catalog, languages, filtering, selection, routing, compose, conform, report</span>
+                           <span class="c">shell: context.gather, jev, claude, gh, __main__</span>
+  evals/cases.jsonl        <span class="c">labelled tasks → expected picks</span>
+  tests/test_triage.py</pre>
+  </section>
+
+  <section class="two" aria-label="Steering and safety">
+    <div>
+      <h2>Steering with labels</h2>
+      <div class="scroll">
+        <table>
+          <tbody>
+            <tr><td><code>lang:&lt;id&gt;</code></td><td>Overrides language detection</td></tr>
+            <tr><td><code>strategy:&lt;id&gt;</code></td><td>Forces the strategy; Jev is skipped for it</td></tr>
+            <tr><td><code>structure:&lt;id&gt;</code></td><td>Forces the structure</td></tr>
+            <tr><td><code>model:&lt;tier&gt;</code></td><td>Overrides routing (haiku, sonnet, opus)</td></tr>
+            <tr><td><code>ai-allow-large</code></td><td>Allows architectural-size tasks</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>Safety</h2>
+      <ul class="plain">
+        <li>Issue and PR text reaches scripts only through env vars, and reaches Claude inside <code>&lt;task&gt;</code> tags.</li>
+        <li>Claude can only edit files and run the language's build and test commands.</li>
+        <li>Escalation answers are filtered to the candidate set, so injected text cannot add a strategy.</li>
+        <li>Conflicts between entries are checked in code, never left to a model.</li>
+        <li>Fork PRs are excluded; the trigger label needs triage rights.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="local-h">
+    <h2 id="local-h">Local tool: triage suggest</h2>
+    <p>The same catalog runs on existing code on your machine. Point it at a folder, a file or a snippet in C#, TypeScript or Python. It returns ranked refactoring suggestions, each with the evidence behind it.</p>
+<pre class="tree">python3 -m triage suggest src/                       <span class="c">folder: git-tracked files, tests skipped</span>
+python3 -m triage suggest src/Alarms/AlarmService.cs
+pbpaste | python3 -m triage suggest - --lang csharp  <span class="c">snippet</span>
+  [--top N] [--judge] [--json] [--include-tests]</pre>
+    <div class="graph">
+<pre class="mermaid">
+flowchart LR
+  A["1 · Signals&lt;br/&gt;tree-sitter per function/class&lt;br/&gt;complexity, nesting, smells"] --> B["2 · Rank&lt;br/&gt;complexity + smell weights"]
+  B --> C["3 · Map&lt;br/&gt;smell → catalog entry"]
+  C --> D{{"4 · Jev judge (--judge)&lt;br/&gt;would X help? · fine as is?"}}
+  D --> E["Suggestions&lt;br/&gt;text or JSON"]
+  C -->|without --judge| E
+  classDef code fill:#e8ecf2,stroke:#5b6b82,color:#1b2433
+  classDef jev fill:#d8f0ec,stroke:#1f8a7a,color:#0b2f2a
+  class A,B,C,E code
+  class D jev
+</pre>
+    </div>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Smell</th><th>Suggests</th><th>Detected when</th></tr></thead>
+        <tbody>
+          <tr><td><code>state_dispatch</code></td><td>state-machine</td><td>Branches on a status/state member that is assigned or rejected per branch</td></tr>
+          <tr><td><code>if_ladder</code>, <code>lookup_switch</code></td><td>decision-table</td><td>4+ branches over 3+ inputs, or branches that only return a value</td></tr>
+          <tr><td><code>manual_collection_loop</code></td><td>collection-pipeline</td><td>Loop that builds a result with Add, push, append or <code>+=</code></td></tr>
+          <tr><td><code>interleaved_error_checks</code></td><td>railway-workflow</td><td>3+ early exits interleaved with steps</td></tr>
+          <tr><td><code>repeated_guards</code>, <code>raw_input_types</code></td><td>boundary-parsing</td><td>Guard clauses on parameters; any, object, dynamic, dict[str, Any]</td></tr>
+          <tr><td><code>unstructured_concurrency</code></td><td>structured-concurrency</td><td>async void, discarded Task.Run or create_task, floating promises, timers</td></tr>
+          <tr><td><code>io_mixed_with_logic</code></td><td>functional-core-shell</td><td>Real branching next to clock, random, file, HTTP or DB calls</td></tr>
+          <tr><td><code>vendor_call_in_logic</code></td><td>ports-and-adapters</td><td>HTTP client or SDK used outside an adapter</td></tr>
+          <tr><td><code>anemic_model</code></td><td>ddd-aggregate</td><td>3+ public setters written by other code</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Steps 1–3 need no API. Next: <code>--explain</code> (Claude, read-only before/after sketch), <code>--apply</code> (reuses implement → verify → conform), and a <code>/suggest-refactor</code> command for Claude Code.</p>
+  </section>
+
+  <section aria-labelledby="check-h">
+    <h2 id="check-h">Assumptions to check</h2>
+    <ul class="plain">
+      <li>Jev request and response fields follow TypeSafe's published examples from Sep 2026. Confirm them in their Playground before the first real run.</li>
+      <li>Every threshold is a starting guess. Tune them only with an eval run over real decision records.</li>
+      <li>Every <code>claude -p</code> flag was checked against Claude Code 2.1.296: <code>--model</code>, <code>--append-system-prompt</code>, <code>--allowedTools</code>, <code>--permission-mode acceptEdits</code>, <code>--max-turns</code>, <code>--output-format json</code>, <code>--resume</code>.</li>
+    </ul>
+    <p class="note">Tested offline: 24 unit tests (including smell fixtures in all three languages), mocked-Jev dry runs, and actionlint on both workflows. Not yet run against the real Jev API.</p>
+  </section>
+</div>

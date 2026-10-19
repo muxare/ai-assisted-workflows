@@ -1,0 +1,3 @@
+- States as `abstract record OrderState` with sealed record cases (or C# 15 `union` types if the repo already targets .NET 11). Events the same way.
+- The transition is a static method using a switch expression over `(state, event)` tuples; the compiler's exhaustiveness warning must stay clean.
+- If the repo already uses the Stateless library, use it instead and keep the configuration in one class.

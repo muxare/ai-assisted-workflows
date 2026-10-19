@@ -1,0 +1,2 @@
+- Parse with pydantic models (or frozen dataclasses with a `parse` classmethod) at the edge; the rest of the code receives the parsed objects.
+- Use `NewType` or small frozen dataclasses for value objects; no bare `dict[str, Any]` inside the core.

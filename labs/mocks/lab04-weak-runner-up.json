@@ -1,0 +1,4 @@
+{"strategy": {"choice": "railway-workflow", "confidence": 0.7,
+              "probabilities": {"railway-workflow": 0.7, "boundary-parsing": 0.2, "none": 0.1}},
+ "structure": {"choice": "functional-core-shell", "confidence": 0.7,
+               "probabilities": {"functional-core-shell": 0.5, "ddd-aggregate": 0.45, "other": 0.05}}}

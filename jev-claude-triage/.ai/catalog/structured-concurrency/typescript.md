@@ -1,0 +1,2 @@
+- `Promise.all` / `Promise.allSettled` with an `AbortSignal` passed to every fetch/IO call; use `AbortSignal.timeout(ms)` for deadlines.
+- Limit parallelism with a small pool (`p-limit` if already a dependency). No floating promises; the linter rule `no-floating-promises` must pass.

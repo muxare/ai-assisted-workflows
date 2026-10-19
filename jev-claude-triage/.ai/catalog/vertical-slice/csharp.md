@@ -1,0 +1,2 @@
+- `Features/<Area>/<UseCase>.cs` holding the request record, the handler and the endpoint mapping (minimal API or the repo's existing mediator style; follow what neighbouring slices do).
+- Tests in the matching `Features/<Area>/<UseCase>Tests.cs` location of the test project.

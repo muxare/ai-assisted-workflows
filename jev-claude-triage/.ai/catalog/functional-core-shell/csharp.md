@@ -1,0 +1,2 @@
+- Core: `static` methods on records/static classes in a `Domain`/`Core` namespace that references no infrastructure namespaces (EF Core, HttpClient, ILogger).
+- Time via `TimeProvider`; never `DateTime.Now`/`UtcNow` in the core.

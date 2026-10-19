@@ -1,0 +1,2 @@
+- LINQ method syntax. Never enumerate an `IEnumerable` twice: materialise with `ToList()`/`ToArray()` once when it is reused.
+- No side effects inside `Select`/`Where`. For async sources use `IAsyncEnumerable` and `await foreach`.

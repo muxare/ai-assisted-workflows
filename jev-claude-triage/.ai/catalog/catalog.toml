@@ -1,0 +1,115 @@
+# The catalog Jev chooses from.
+#
+# kind = "strategy"   how the code inside the change is shaped (railway, state machine, ...)
+# kind = "structure"  where the code lives and how it is separated (slice, core/shell, ...)
+#
+# `when` is what Jev judges against: describe the TASK SHAPE that calls for the entry,
+# not the pattern itself. Instructions for Claude live in <id>/common.md and <id>/<lang>.md.
+# `examples` point at reference files; they are only used if the file exists in the repo.
+# `signals` are smell ids (triage/smells.py) that make `triage suggest` propose this entry for existing code.
+
+# ------------------------------------------------------------------ strategies
+
+[[entry]]
+id = "railway-workflow"
+kind = "strategy"
+name = "Railway-oriented workflow"
+languages = ["csharp", "typescript", "python"]
+when = "A multi-step business process (validate, enrich, decide, persist) where steps can fail with expected domain errors the caller must handle."
+signals = ["interleaved_error_checks"]
+pairs_with = ["functional-core-shell", "vertical-slice", "boundary-parsing"]
+examples = { csharp = "src/Features/Orders/PlaceOrder.cs" }
+
+[[entry]]
+id = "state-machine"
+kind = "strategy"
+name = "Explicit state machine"
+languages = ["csharp", "typescript", "python"]
+when = "Something with a lifecycle: named states, allowed transitions, and events or commands that move it between states (orders, devices, approvals, agent loops)."
+signals = ["state_dispatch"]
+pairs_with = ["ddd-aggregate", "functional-core-shell"]
+
+[[entry]]
+id = "decision-table"
+kind = "strategy"
+name = "Decision table / table-driven rules"
+languages = ["csharp", "typescript", "python"]
+when = "Rule-heavy logic where combinations of inputs map to outcomes (pricing, eligibility, routing, alarm escalation), and the rules change often."
+signals = ["if_ladder", "lookup_switch"]
+pairs_with = ["functional-core-shell"]
+
+[[entry]]
+id = "collection-pipeline"
+kind = "strategy"
+name = "Collection pipeline"
+languages = ["csharp", "typescript", "python"]
+when = "Transforming, filtering, grouping or aggregating collections or streams of data (ETL, telemetry, reports, mapping between models)."
+signals = ["manual_collection_loop"]
+pairs_with = ["functional-core-shell"]
+
+[[entry]]
+id = "boundary-parsing"
+kind = "strategy"
+name = "Parse, don't validate (at the boundary)"
+languages = ["csharp", "typescript", "python"]
+when = "Data enters from outside (HTTP body, file, message, config, LLM output) and must become trusted, typed domain values before the rest of the code uses it."
+signals = ["raw_input_types", "repeated_guards"]
+pairs_with = ["ports-and-adapters", "railway-workflow", "vertical-slice"]
+
+[[entry]]
+id = "structured-concurrency"
+kind = "strategy"
+name = "Structured concurrency"
+languages = ["csharp", "typescript", "python"]
+when = "Work runs concurrently or in the background: fan-out/fan-in, parallel calls, polling, queues or channels, cancellation and timeouts."
+signals = ["unstructured_concurrency"]
+pairs_with = ["ports-and-adapters"]
+
+# ------------------------------------------------------------------ structures
+
+[[entry]]
+id = "vertical-slice"
+kind = "structure"
+name = "Vertical slice"
+languages = ["csharp", "typescript", "python"]
+when = "A feature, endpoint or use case that can live in one folder: request in, data read or written, response out."
+pairs_with = ["railway-workflow", "boundary-parsing"]
+
+[[entry]]
+id = "functional-core-shell"
+kind = "structure"
+name = "Functional core, imperative shell"
+languages = ["csharp", "typescript", "python"]
+when = "Logic with real decisions that should be pure and testable, kept apart from I/O (database, HTTP, clock, randomness)."
+signals = ["io_mixed_with_logic"]
+pairs_with = ["railway-workflow", "decision-table", "state-machine", "collection-pipeline"]
+conflicts_with = ["ddd-aggregate"]
+
+[[entry]]
+id = "ports-and-adapters"
+kind = "structure"
+name = "Ports and adapters"
+languages = ["csharp", "typescript", "python"]
+when = "Code that talks to an external system: third-party API, device protocol, message broker, file format, LLM provider."
+signals = ["vendor_call_in_logic"]
+pairs_with = ["boundary-parsing", "structured-concurrency"]
+
+[[entry]]
+id = "ddd-aggregate"
+kind = "structure"
+name = "DDD aggregate (rich domain model)"
+languages = ["csharp", "typescript"]
+when = "Domain objects that must protect invariants (balances, bookings, order rules) and own their behaviour: callers tell them what to do instead of reading their state."
+signals = ["anemic_model"]
+pairs_with = ["state-machine"]
+conflicts_with = ["functional-core-shell"]
+
+# ------------------------------------------------------------------ error styles
+
+[[error_style]]
+id = "result-types"
+when = "Failures are expected business outcomes the caller must handle (not found, invalid, not allowed, conflict)."
+
+[[error_style]]
+id = "exceptions"
+when = "There are no expected business failure paths; failures are infrastructure faults or programmer errors."

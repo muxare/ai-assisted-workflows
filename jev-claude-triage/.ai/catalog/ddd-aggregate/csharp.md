@@ -1,0 +1,2 @@
+- Private setters / `init` only, collections exposed as `IReadOnlyList`. Constructor or static factory enforces creation invariants.
+- Domain events collected in the aggregate and dispatched by the persistence shell after save.

@@ -1,0 +1,2 @@
+- Parse with the repo's schema library (zod, valibot, io-ts); use `safeParse` and convert to the domain type. Use branded types for value objects.
+- Never pass `any` or `unknown` past the boundary.

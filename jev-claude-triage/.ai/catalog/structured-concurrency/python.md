@@ -1,0 +1,2 @@
+- `asyncio.TaskGroup` for fan-out and `asyncio.timeout()` for deadlines. Never call `asyncio.create_task` without a group or an owner that awaits it.
+- Use `asyncio.Queue(maxsize=...)` for producer/consumer and `asyncio.Semaphore` to bound parallelism.

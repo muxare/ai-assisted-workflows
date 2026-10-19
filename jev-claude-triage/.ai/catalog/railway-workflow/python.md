@@ -1,0 +1,3 @@
+- Return `Ok[T] | Err[E]` (small frozen dataclasses, or the repo's existing Result type). Do not raise for expected failures.
+- Domain errors are a closed set (an `Enum` or a union of frozen dataclasses); handle them with `match` and `assert_never` in the default arm.
+- Type everything; the chain must pass `mypy --strict` for the touched modules.

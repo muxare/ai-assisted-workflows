@@ -1,0 +1,3 @@
+- Use the repo's Result type (`neverthrow`, a local `Result<T, E>`); if none exists, add a discriminated union `{ ok: true; value: T } | { ok: false; error: E }` in a shared module.
+- Domain errors are a string-literal or tagged union; handle them with an exhaustive `switch` ending in an `assertNever(x)` default.
+- Do not `throw` for expected failures and do not mix `try/catch` into the chain.

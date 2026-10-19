@@ -1,0 +1,2 @@
+{"strategy": {"choice": "railway-workflow", "confidence": 0.4,
+              "probabilities": {"railway-workflow": 0.4, "none": 0.35, "boundary-parsing": 0.25}}}

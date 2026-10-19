@@ -1,0 +1,2 @@
+- Value objects as `readonly record struct` with a private constructor and a `static Result<T, Error> Parse(...)` (or `TryCreate`).
+- Map the request DTO to domain types in the endpoint/handler entry, then pass only domain types inward.

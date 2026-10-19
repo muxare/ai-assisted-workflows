@@ -1,0 +1,3 @@
+- Use the repo's existing Result type (search for `Result<` / `ErrorOr<` / `OneOf<` first). If there is none, add a minimal `Result<T, TError>` record in the shared kernel; do not add a package.
+- Chain with `Bind`/`Map` (or `Then`, whatever the repo's type calls it). Async steps: `BindAsync`, never `.Result`.
+- Domain errors are a closed set: a sealed record hierarchy or an enum-backed error record. Match them exhaustively with a switch expression.

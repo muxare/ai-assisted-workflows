@@ -1,0 +1,138 @@
+# Tunables for the ai-implement pipeline.
+# Every threshold here is a hypothesis. Change it only with an eval run (.ai/evals) to back the change.
+
+[jev]
+model = "jev-latest"
+max_state_chars = 40000        # Jev context is ~32K tokens; keep headroom
+
+# ---------------------------------------------------------------- stage 0: context
+[detect]
+min_share = 0.15               # a language must be >=15% of relevant files to count
+extensions = { ".cs" = "csharp", ".csproj" = "csharp", ".ts" = "typescript", ".tsx" = "typescript", ".mts" = "typescript", ".js" = "typescript", ".jsx" = "typescript", ".py" = "python" }
+
+[[framework]]
+file_glob = "*.csproj"
+contains = "Microsoft.NET.Sdk.Web"
+tag = "aspnetcore"
+
+[[framework]]
+file_glob = "package.json"
+contains = "\"react\""
+tag = "react"
+
+[[framework]]
+file_glob = "package.json"
+contains = "\"express\""
+tag = "express"
+
+[[framework]]
+file_glob = "pyproject.toml"
+contains = "fastapi"
+tag = "fastapi"
+
+# Per-language toolchain. `allowed_tools` is what Claude may run; `verify` is what CI runs after Claude.
+[lang.csharp]
+label = "C# / .NET"
+setup = "dotnet"
+default_structure = "vertical-slice"
+allowed_tools = ["Bash(dotnet build:*)", "Bash(dotnet test:*)", "Bash(dotnet format:*)"]
+verify = ["dotnet build -warnaserror", "dotnet test --no-build"]
+
+[lang.typescript]
+label = "TypeScript / JavaScript"
+setup = "node"
+default_structure = "vertical-slice"
+allowed_tools = ["Bash(npm test:*)", "Bash(npm run lint:*)", "Bash(npx tsc:*)"]
+verify = ["npm ci", "npx tsc --noEmit", "npm run lint --if-present", "npm test --if-present"]
+
+[lang.python]
+label = "Python"
+setup = "python"
+default_structure = "functional-core-shell"
+allowed_tools = ["Bash(pytest:*)", "Bash(ruff:*)", "Bash(mypy:*)"]
+verify = ["pip install -e '.[dev]'", "ruff check .", "mypy .", "pytest -q"]
+
+# ---------------------------------------------------------------- stage 1: filter (Jev noul per candidate)
+[filter]
+min_relevance = 0.35           # recall-oriented: keep anything plausibly relevant
+max_per_kind = 4               # at most 4 strategies and 4 structures go on to selection
+min_atomic = 0.6               # below this the task is "several changes" -> hand back
+
+# ---------------------------------------------------------------- stage 2: select (Jev choice)
+[select]
+min_confidence = 0.6           # below this -> escalate to Claude
+secondary_min_prob = 0.25      # a 2nd pick needs this much probability mass...
+secondary_min_ratio = 0.5      # ...and at least half of the winner's
+max_strategies = 2
+max_structures = 2
+min_error_confidence = 0.6
+default_error_style = "result-types"
+escalate_with_claude = true
+escalation_model = "haiku"
+
+# ---------------------------------------------------------------- stage 3: route (Jev score + noul)
+[route]
+risk_bump_threshold = 0.6      # risky tasks move up one tier
+min_model_when_combined = "sonnet"   # 3+ selected entries never run on the smallest tier
+handback_above_complexity = 2.5      # 'architectural' needs label ai-allow-large
+
+# Tiers in ascending order. Complexity is Jev's score on a 0..3 scale (see routing.py).
+[[route.tiers]]
+max_complexity = 0.75
+model = "haiku"
+max_turns = 15
+
+[[route.tiers]]
+max_complexity = 1.75
+model = "sonnet"
+max_turns = 30
+
+[[route.tiers]]
+max_complexity = 3.0
+model = "opus"
+max_turns = 50
+
+# ---------------------------------------------------------------- local tool: triage suggest
+# Suggestions favour precision (CI triage favours recall): a weak suggestion wastes the reader's time.
+[suggest]
+top = 10
+min_cognitive = 8              # units without smells are reported only above this
+max_code_chars = 12000         # code sent to Jev per unit
+min_probability = 0.6          # Jev "would refactoring toward X help?"
+max_fine = 0.5                 # Jev "is it fine as is?" above this -> no suggestion
+skip_dirs = ["node_modules", "bin", "obj", ".git", "dist", "build", "out", ".venv", "venv", "__pycache__", ".ai-work", "coverage", "Migrations", "migrations"]
+test_patterns = ["*Tests.cs", "*Test.cs", "*.test.ts", "*.spec.ts", "*.test.tsx", "*.spec.tsx", "*.test.js", "*.spec.js", "test_*.py", "*_test.py"]
+
+[suggest.thresholds]
+ladder_branches = 4            # if-chain branches before it counts as a ladder...
+ladder_inputs = 3              # ...when its conditions read this many distinct inputs
+lookup_branches = 4            # switch/if branches that only return or assign a value
+guards = 2                     # leading guard clauses on parameters
+early_exits = 3                # early exits interleaved with steps
+deep_nesting = 4
+long_function = 60
+high_cognitive = 15
+io_min_cognitive = 6           # I/O only matters when there is real logic next to it
+mutable_members = 3            # public setters on a class
+
+[suggest.weights]
+state_dispatch = 8
+if_ladder = 8
+lookup_switch = 4
+manual_collection_loop = 3
+interleaved_error_checks = 6
+repeated_guards = 3
+raw_input_types = 3
+unstructured_concurrency = 8
+io_mixed_with_logic = 5
+vendor_call_in_logic = 4
+anemic_model = 5
+deep_nesting = 4
+long_function = 4
+high_cognitive = 4
+
+# ---------------------------------------------------------------- stage 7: conform (Jev score per entry)
+[conform]
+min_score = 1.5                # 0..2 scale; below -> draft PR
+max_scope_creep = 0.5
+max_diff_chars = 30000

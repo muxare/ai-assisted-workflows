@@ -1,0 +1,2 @@
+- `Task.WhenAll` / `Parallel.ForEachAsync` under a linked `CancellationTokenSource`; accept a `CancellationToken` on every async method and pass it on.
+- `System.Threading.Channels` with `BoundedChannelOptions` for producer/consumer. No `Task.Run` without awaiting it, no `async void`, no `.Result`/`.Wait()`.
