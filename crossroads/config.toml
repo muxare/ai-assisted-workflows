@@ -1,0 +1,32 @@
+# Defaults. Override per repository in <project>/.crossroads/config.toml (same keys).
+
+decider = "auto"     # auto: Jev when TYPESAFE_API_KEY is set, else the Claude stand-in | jev | claude
+chooser = "auto"     # auto: human when someone can be asked, else agent | human | agent | handoff
+
+[limits]
+max_unit_lines = 250
+max_smells = 6
+min_quote_chars = 6
+other_weight = 2
+
+[judge]
+min_confidence = 0.6    # below this the verdict is reported as a close call
+min_margin = 0.15       # top probability minus runner-up
+same_threshold = 0.8    # "both proposals are the same change" -> one merged option
+
+[jev]
+model = "jev-latest"
+timeout_s = 15
+retries = 2
+max_state_chars = 24000   # guess: TypeSafe documents no limit; longer code is cut in the middle
+
+[nudge]
+mode = "context"     # context: a note to Claude after an edit to a hot unit | off
+max_per_session = 3
+min_cognitive = 15
+min_nesting = 5
+min_lines = 80
+skip = ["test_*.py", "*_test.py", "conftest.py", "*.test.ts", "*.spec.ts", "*.test.tsx", "*.spec.tsx", "*Tests.cs", "*Test.cs", "*_test.go"]
+
+[catalog]
+dir = ""             # empty: the bundled catalog. Otherwise a folder with catalog.toml and cards/, relative to the project

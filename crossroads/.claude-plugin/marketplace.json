@@ -1,0 +1,16 @@
+{
+  "name": "crossroads-local",
+  "owner": {
+    "name": "Mikael Axelsson"
+  },
+  "plugins": [
+    {
+      "name": "crossroads",
+      "source": "./",
+      "description": "Two refactoring proposals per code smell, judged blind by Jev, chosen by a person or an agent."
+    }
+  ],
+  "metadata": {
+    "description": "Local marketplace for the crossroads plugin."
+  }
+}

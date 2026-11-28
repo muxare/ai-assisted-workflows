@@ -1,0 +1,120 @@
+# The fixed set the catalog track chooses from.
+# Smells are the closed vocabulary an observer may report. `points_to` maps a smell to entries.
+# A smell outside this list is reported as "other:<kebab-name>" and reaches the open track only.
+
+[smells.state_dispatch]
+cue = "if/switch on a status, state or phase member that is assigned or rejected per branch"
+points_to = ["state-machine"]
+weight = 4
+
+[smells.if_ladder]
+cue = "a chain of 4 or more branches that reads 3 or more distinct inputs to reach one outcome"
+points_to = ["decision-table"]
+weight = 3
+
+[smells.lookup_switch]
+cue = "4 or more branches that only return or assign a value"
+points_to = ["decision-table"]
+weight = 2
+
+[smells.manual_collection_loop]
+cue = "a loop that builds a list, sum or map by hand with add/push/append or x[k] +="
+points_to = ["collection-pipeline"]
+weight = 2
+
+[smells.interleaved_error_checks]
+cue = "3 or more early exits (return, throw, catch-to-value) interleaved with 2 or more steps of real work"
+points_to = ["railway-workflow"]
+weight = 3
+
+[smells.repeated_guards]
+cue = "2 or more leading guards that re-check the shape or range of parameters"
+points_to = ["boundary-parsing"]
+weight = 2
+
+[smells.raw_input_types]
+cue = "parameters typed any, object, dynamic or dict[str, Any] that the body picks apart"
+points_to = ["boundary-parsing"]
+weight = 3
+
+[smells.unstructured_concurrency]
+cue = "fire-and-forget work: async void, discarded Task.Run or create_task, .Wait(), floating promise, setTimeout"
+points_to = ["structured-concurrency"]
+weight = 4
+
+[smells.io_mixed_with_logic]
+cue = "branching logic in the same unit as clock, random, file, HTTP, database or awaited calls"
+points_to = ["functional-core-shell"]
+weight = 3
+
+[smells.vendor_call_in_logic]
+cue = "an HTTP client or vendor SDK used directly inside business logic"
+points_to = ["ports-and-adapters"]
+weight = 3
+
+[smells.anemic_model]
+cue = "a type with public setters whose rules are enforced by other code that writes to it"
+points_to = ["ddd-aggregate"]
+weight = 3
+
+[smells.deep_nesting]
+cue = "control flow nested 4 or more levels"
+points_to = []
+weight = 1
+
+[smells.long_function]
+cue = "a unit too long to hold in the head, doing several things in sequence"
+points_to = []
+weight = 1
+
+[smells.high_cognitive]
+cue = "many interacting branches and conditions with no single dominant shape"
+points_to = []
+weight = 1
+
+# ---------------------------------------------------------------- entries
+
+[entries.state-machine]
+kind = "strategy"
+title = "Explicit state machine"
+summary = "The unit moves something through named states; make states and allowed transitions explicit in one place."
+
+[entries.decision-table]
+kind = "strategy"
+title = "Decision table"
+summary = "The outcome is a function of a few inputs; replace branching with data: rows of conditions and results."
+
+[entries.collection-pipeline]
+kind = "strategy"
+title = "Collection pipeline"
+summary = "A loop filters, transforms or aggregates a collection; express it as a chain of named stages."
+
+[entries.railway-workflow]
+kind = "strategy"
+title = "Railway-oriented workflow"
+summary = "A sequence of steps where each may fail; chain steps on a result type so the failure path is carried, not re-checked."
+
+[entries.boundary-parsing]
+kind = "strategy"
+title = "Parse, don't validate"
+summary = "Loose input is checked again and again; parse it once at the edge into a type that cannot be invalid."
+
+[entries.structured-concurrency]
+kind = "strategy"
+title = "Structured concurrency"
+summary = "Concurrent work is started and not owned; give every task a scope that awaits it, cancels it and sees its errors."
+
+[entries.functional-core-shell]
+kind = "structure"
+title = "Functional core, imperative shell"
+summary = "Decisions and I/O are tangled; move decisions into pure functions and keep I/O in a thin caller."
+
+[entries.ports-and-adapters]
+kind = "structure"
+title = "Ports and adapters"
+summary = "Business logic talks to a vendor directly; put an interface the logic owns in between and move the vendor code behind it."
+
+[entries.ddd-aggregate]
+kind = "structure"
+title = "Aggregate with invariants"
+summary = "Rules about a type live in its callers; move them into methods on the type and close the setters."
