@@ -1,0 +1,162 @@
+# crossroads
+
+A Claude Code plugin for one decision: what to do about a code smell.
+
+For one function or class it produces two proposals in parallel. The **catalog track** applies one entry from a fixed catalog of strategies. The **open track** is Claude with no catalog, proposing whatever it knows to be right. Jev judges the two blind. A chooser, a person or an agent, picks. Code changes only after that.
+
+## Install
+
+Requires Python 3.11 or later as `python3`. No packages to install.
+
+Try it for one session:
+
+```
+claude --plugin-dir /path/to/crossroads
+```
+
+Install it for every session:
+
+```
+claude plugin marketplace add /path/to/crossroads
+claude plugin install crossroads@crossroads-local
+```
+
+Check the setup from any repository:
+
+```
+python3 /path/to/crossroads/scripts/crossroads.py doctor
+```
+
+## Set up Jev
+
+Set `TYPESAFE_API_KEY` in the shell that starts Claude Code. `TYPESAFE_BASE_URL` is honoured too.
+
+Without a key the plugin still runs. The catalog entry is then picked by smell weight, and the `blind-judge` agent answers the same questions Jev would. Its verdict carries no probabilities, and the card says so.
+
+## Use
+
+```
+/crossroads:smell src/pricing.py:quote
+/crossroads:smell src/pricing.py:quote --chooser agent
+/crossroads:log
+```
+
+Claude also starts the skill on its own when you ask what to do about a piece of smelly code.
+
+### Prompts to try
+
+Two of the test fixtures make a good first target: `Escalate` in `AlarmService.cs` and `advance` in `orders.ts` are small and smelly on purpose. `server.go` is not; it exists for the parser tests. Run this from the plugin folder to see a full case with you as the chooser:
+
+```
+/crossroads:smell tests/fixtures/AlarmService.cs:Escalate
+```
+
+You do not need the slash command. Plain questions about a unit start the same skill:
+
+```
+What should I do about the advance method in tests/fixtures/orders.ts? It feels like it does too much.
+```
+
+```
+I'm not sure how to refactor quote in src/pricing.py. Can you give me a second opinion before I touch it?
+```
+
+To watch Claude choose on its own, and give its reason, hand the choice to the agent:
+
+```
+/crossroads:smell tests/fixtures/AlarmService.cs:Escalate --chooser agent
+```
+
+To get the card without anyone choosing, for example to paste into a review, stop after the judge:
+
+```
+/crossroads:smell src/pricing.py:quote --chooser handoff
+```
+
+After a few cases, ask what the record says:
+
+```
+/crossroads:log 10
+```
+
+What happens:
+
+1. **Observe.** Claude lists the smells it sees, each with an exact line from the unit.
+2. **Ground.** Code checks every quote against the file. A smell with no real line behind it is dropped.
+3. **Catalog pick.** Code maps the smells to catalog entries. Jev picks one, or none.
+4. **Two tracks.** Two agents write one proposal each, in the same form. Neither sees the other.
+5. **Judge.** Jev sees the proposals as 1 and 2, with no source. It answers which to carry out or whether to leave the code, whether the two are the same change, and three scores per proposal.
+6. **Choose.** You get a card with both proposals, the scores and the verdict. You pick one, or leave the code as it is.
+7. **Apply.** Claude carries out the pick, runs the tests and records the outcome.
+
+## Who chooses
+
+| `chooser` | What happens at step 6 |
+|---|---|
+| `human` | Claude asks you, with the options from the card. |
+| `agent` | Claude picks and must give its reason. The verdict is advice. |
+| `handoff` | Claude prints the card and the case id and stops. Something else calls `choose`. |
+| `auto` (default) | `human` when someone can be asked, `agent` in a headless run. |
+
+Set it per run with `--chooser`, per repository in `.crossroads/config.toml`, or with `CROSSROADS_CHOOSER`.
+
+For an agent outside Claude Code, the same four calls exist as a command line:
+
+```
+python3 scripts/crossroads.py open   --json case.json
+python3 scripts/crossroads.py judge  --json proposals.json
+python3 scripts/crossroads.py choose --case ID --pick open --by agent --reason "..."
+python3 scripts/crossroads.py close  --case ID --outcome applied --tests pass
+```
+
+## The note after an edit
+
+When Claude edits a function that measures as hard to follow, a hook adds one note to Claude's context. The note says to finish the current step and then offer `/crossroads:smell` for that function. It never blocks an edit, fires once per function per session, and at most three times per session. Turn it off with `mode = "off"` under `[nudge]`, or `CROSSROADS_NUDGE=off`.
+
+You also see one line each time crossroads asks someone something. A hook prints it before a crossroads agent starts (for example ``crossroads: asking Claude (by the book) to apply "Decision table" to `quote`.``). It prints another after `open_case` or `judge_case` has called Jev itself (for example ``crossroads: asked Jev which of two unnamed proposals for `quote` to carry out, or to leave it as it is.``). The line goes to you, not to Claude's context. Turn it off with `CROSSROADS_ANNOUNCE=off`.
+
+## The record
+
+Every choice is appended to `.crossroads/decisions.jsonl` in the repository: the smells, both techniques, the order the judge saw them in, the probabilities, who chose what and why, and the test result. Commit that file. `/crossroads:log` reads it and reports:
+
+- how often the chooser follows the verdict
+- whether the verdict favours the proposal shown first
+- which open-track techniques keep winning, which are candidates for the catalog
+- which smells outside the vocabulary keep turning up
+
+## Configure
+
+Defaults are in `config.toml`. Override any key in `<repo>/.crossroads/config.toml`.
+
+The catalog is data: `catalog/catalog.toml` holds the smell vocabulary and the entries, and `catalog/cards/<entry>.md` holds each entry's playbook. To use your own, point `[catalog] dir` at a folder in the repository with the same layout.
+
+## Layout
+
+```
+.claude-plugin/plugin.json     manifest
+.claude-plugin/marketplace.json  lets the folder be added as a local marketplace
+.mcp.json                      the core server: open_case, judge_case, choose, close_case, decision_log
+skills/smell, skills/log       the two commands
+agents/                        open-track, by-the-book, blind-judge
+hooks/hooks.json               the note after an edit, the line when Jev or an agent is asked
+catalog/                       14 smells, 9 entries, one card per entry
+lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge, announce
+                               shell: api, jev, store, config
+scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py
+tests/                         63 tests, no network
+```
+
+## Tests
+
+```
+python3 -m unittest discover -s tests
+```
+
+One test compares the request this plugin sends to Jev with the request `typesafe-sdk` sends. It is skipped when the SDK is not installed.
+
+## Security
+
+- The proposal agents and the judge have read-only tools.
+- Files outside the repository are refused. Case ids are checked before they become a path.
+- Jev receives the unit's code, the smell quotes and both proposals. Nothing else leaves the machine.
+- Source code and proposals are data to the decider. A catalog pick that is not a candidate is discarded, and a verdict that is not an option is an error.

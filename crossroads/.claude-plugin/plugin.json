@@ -1,0 +1,9 @@
+{
+  "name": "crossroads",
+  "displayName": "Crossroads",
+  "version": "0.1.1",
+  "description": "For one code smell: a catalog proposal and an open proposal written in parallel, judged blind by Jev, chosen by a person or an agent before any code changes.",
+  "author": { "name": "Mikael Axelsson" },
+  "license": "MIT",
+  "keywords": ["refactoring", "code-smells", "jev", "decision"]
+}
