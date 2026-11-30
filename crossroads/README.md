@@ -43,6 +43,42 @@ Without a key the plugin still runs. The catalog entry is then picked by smell w
 
 Claude also starts the skill on its own when you ask what to do about a piece of smelly code.
 
+### Prompts to try
+
+Two of the test fixtures make a good first target: `Escalate` in `AlarmService.cs` and `advance` in `orders.ts` are small and smelly on purpose. `server.go` is not; it exists for the parser tests. Run this from the plugin folder to see a full case with you as the chooser:
+
+```
+/crossroads:smell tests/fixtures/AlarmService.cs:Escalate
+```
+
+You do not need the slash command. Plain questions about a unit start the same skill:
+
+```
+What should I do about the advance method in tests/fixtures/orders.ts? It feels like it does too much.
+```
+
+```
+I'm not sure how to refactor quote in src/pricing.py. Can you give me a second opinion before I touch it?
+```
+
+To watch Claude choose on its own, and give its reason, hand the choice to the agent:
+
+```
+/crossroads:smell tests/fixtures/AlarmService.cs:Escalate --chooser agent
+```
+
+To get the card without anyone choosing, for example to paste into a review, stop after the judge:
+
+```
+/crossroads:smell src/pricing.py:quote --chooser handoff
+```
+
+After a few cases, ask what the record says:
+
+```
+/crossroads:log 10
+```
+
 What happens:
 
 1. **Observe.** Claude lists the smells it sees, each with an exact line from the unit.
