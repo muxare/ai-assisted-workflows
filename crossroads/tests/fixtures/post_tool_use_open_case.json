@@ -1,0 +1,35 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/00000000-0000-0000-0000-000000000000.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "00000000-0000-0000-0000-000000000001",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "mcp__plugin_crossroads_core__open_case",
+  "tool_input": {
+    "file": "pricing.py",
+    "unit": "quote",
+    "smells": [
+      {
+        "id": "lookup_switch",
+        "quote": "elif order.kind == \"b\":",
+        "note": "branches only return a value"
+      }
+    ]
+  },
+  "tool_response": [
+    {
+      "type": "text",
+      "text": "{\n \"status\": \"open\",\n \"case_id\": \"20261130-152931-21c29b\",\n \"asked\": \"crossroads: asked Jev (mock) which catalog entry (decision-table, or none) would make `quote` easier to change.\",\n \"file\": \"pricing.py\",\n \"unit\": \"quote\",\n \"lines\": [\n  1,\n  12\n ],\n \"smells\": [\n  {\n   \"id\": \"lookup_switch\",\n   \"cue\": \"4 or more branches that only return or assign a value\",\n   \"weight\": 2,\n   \"in_catalog\": true,\n   \"line\": 6,\n   \"quote\": \"elif order.kind == \\\"b\\\":\",\n   \"note\": \"branches only return a value\"\n  }\n ],\n \"dropped\": [],\n \"catalog\": {\n  \"entry\": \"decision-table\",\n  \"title\": \"Decision table\",\n  \"picked_by\": \"mock\",\n  \"candidates\": [\n   \"decision-table\"\n  ],\n  \"p\": 0.6,\n  \"confidence\": 0.6,\n  \"probabilities\": {\n   \"decision-table\": 0.6,\n   \"none\": 0.4\n  }\n },\n \"chooser\": \"auto\",\n \"briefs\": {\n  \"open\": \"Write one proposal for what to do about the smells below.\\n\\nFile: pricing.py (lines 1-12), unit `quote`, language python\\nTask in progress: none stated\\n\\nSmells seen in this unit (each quote was checked against the file):\\n- lookup_switch: 4 or more branches that only return or assign a value\\n  line 6: `elif order.kind == \\\"b\\\":`\\n  note: branches only return a value\\n\\nYour track: OPEN. You are not limited to any catalog. Use everything you know: named refactorings, language idioms, domain modelling, deleting code, or leaving it alone. Propose the smallest change that removes the cause, not the symptom, and name the technique if it has a name.\\n\\nRead the unit and whatever it calls or is called by before you answer. Do not edit anything.\\nIf the right answer is to change nothing, say so with \\\"action\\\": \\\"leave\\\" and put the reason in \\\"summary\\\".\\n\\nReturn exactly one JSON object and no other text:\\n{\\n  \\\"action\\\": \\\"refactor\\\" or \\\"leave\\\",\\n  \\\"title\\\": \\\"what you would do, at most 80 characters\\\",\\n  \\\"technique\\\": \\\"the name this technique goes by, or \\\\\\\"none\\\\\\\"\\\",\\n  \\\"summary\\\": \\\"what changes and why that removes the cause of the smells, at most 400 characters\\\",\\n  \\\"steps\\\": [\\\"1 to 7 ordered steps, each small enough to verify on its own\\\"],\\n  \\\"sketch\\\": \\\"the shape of the code afterwards: signatures and the key lines, not the whole implementation\\\",\\n  \\\"files\\\": [\\\"every file the change touches, relative to the repository root\\\"],\\n  \\\"behavior_change\\\": false,\\n  \\\"risk\\\": \\\"what could break and what it costs, at most 300 characters\\\",\\n  \\\"leaves\\\": \\\"what this does not fix, at most 300 characters\\\"\\n}\\n\",\n  \"catalog\": \"Write one proposal for what to do about the smells below.\\n\\nFile: pricing.py (lines 1-12), unit `quote`, language python\\nTask in progress: none stated\\n\\nSmells seen in this unit (each quote was checked against the file):\\n- lookup_switch: 4 or more branches that only return or assign a value\\n  line 6: `elif order.kind == \\\"b\\\":`\\n  note: branches only return a value\\n\\nYour track: BY THE BOOK. Apply the catalog entry \\\"Decision table\\\" and nothing else. Follow the card's steps, avoid its traps, and aim at its done-when list. Set \\\"technique\\\" to \\\"Decision table\\\". If the card's \\\"Fits when\\\" does not hold for this unit, answer with \\\"action\\\": \\\"leave\\\" and say which condition fails.\\n\\nThe card:\\n-----\\n# Decision table\\n\\n**Fits when** the outcome is a function of a few inputs, and the branches only differ in which combination they test and which value they produce.\\n\\n**Steps**\\n1. Name the inputs the branches read and the outcome they produce. Reduce each input to a small closed set of values first (a band, a tier, a flag).\\n2. Write the rules as rows of data: one row per combination, with the outcome. Keep the rows in the order the business would read them.\\n3. Replace the branching with one lookup over the rows. The first matching row wins.\\n4. State the default row explicitly. An input combination with no row must fail loudly or hit the named default.\\n\\n**Traps**\\n- Branches that do work (call services, mutate state) are not rows. Have the table return what to do, and do it after the lookup.\\n- Do not encode ranges as nested comparisons inside the table. Classify the number into a band before the lookup.\\n- A table with two rows is an `if`. Leave it.\\n\\n**Done when**\\n- Adding a rule means adding a row, with no new control flow.\\n- Each row can be covered by one test case named after the row.\\n-----\\n\\nRead the unit and whatever it calls or is called by before you answer. Do not edit anything.\\nIf the right answer is to change nothing, say so with \\\"action\\\": \\\"leave\\\" and put the reason in \\\"summary\\\".\\n\\nReturn exactly one JSON object and no other text:\\n{\\n  \\\"action\\\": \\\"refactor\\\" or \\\"leave\\\",\\n  \\\"title\\\": \\\"what you would do, at most 80 characters\\\",\\n  \\\"technique\\\": \\\"the name this technique goes by, or \\\\\\\"none\\\\\\\"\\\",\\n  \\\"summary\\\": \\\"what changes and why that removes the cause of the smells, at most 400 characters\\\",\\n  \\\"steps\\\": [\\\"1 to 7 ordered steps, each small enough to verify on its own\\\"],\\n  \\\"sketch\\\": \\\"the shape of the code afterwards: signatures and the key lines, not the whole implementation\\\",\\n  \\\"files\\\": [\\\"every file the change touches, relative to the repository root\\\"],\\n  \\\"behavior_change\\\": false,\\n  \\\"risk\\\": \\\"what could break and what it costs, at most 300 characters\\\",\\n  \\\"leaves\\\": \\\"what this does not fix, at most 300 characters\\\"\\n}\\n\"\n },\n \"next\": \"Give briefs.open to the open-track agent and briefs.catalog to the by-the-book agent, in parallel, each verbatim and without mentioning the other. Then call judge_case with both results.\"\n}"
+    }
+  ],
+  "tool_use_id": "toolu_01UK6LTx1pzn5VmhWdz9L6D8",
+  "duration_ms": 6,
+  "mcp_server": {
+    "name": "plugin:crossroads:core",
+    "source": "plugin"
+  }
+}

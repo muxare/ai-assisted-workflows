@@ -113,6 +113,8 @@ python3 scripts/crossroads.py close  --case ID --outcome applied --tests pass
 
 When Claude edits a function that measures as hard to follow, a hook adds one note to Claude's context. The note says to finish the current step and then offer `/crossroads:smell` for that function. It never blocks an edit, fires once per function per session, and at most three times per session. Turn it off with `mode = "off"` under `[nudge]`, or `CROSSROADS_NUDGE=off`.
 
+You also see one line each time crossroads asks someone something. A hook prints it before a crossroads agent starts (for example ``crossroads: asking Claude (by the book) to apply "Decision table" to `quote`.``). It prints another after `open_case` or `judge_case` has called Jev itself (for example ``crossroads: asked Jev which of two unnamed proposals for `quote` to carry out, or to leave it as it is.``). The line goes to you, not to Claude's context. Turn it off with `CROSSROADS_ANNOUNCE=off`.
+
 ## The record
 
 Every choice is appended to `.crossroads/decisions.jsonl` in the repository: the smells, both techniques, the order the judge saw them in, the probabilities, who chose what and why, and the test result. Commit that file. `/crossroads:log` reads it and reports:
@@ -136,12 +138,12 @@ The catalog is data: `catalog/catalog.toml` holds the smell vocabulary and the e
 .mcp.json                      the core server: open_case, judge_case, choose, close_case, decision_log
 skills/smell, skills/log       the two commands
 agents/                        open-track, by-the-book, blind-judge
-hooks/hooks.json               the note after an edit
+hooks/hooks.json               the note after an edit, the line when Jev or an agent is asked
 catalog/                       14 smells, 9 entries, one card per entry
-lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge
+lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge, announce
                                shell: api, jev, store, config
-scripts/                       mcp_server.py, crossroads.py, nudge.py
-tests/                         57 tests, no network
+scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py
+tests/                         63 tests, no network
 ```
 
 ## Tests

@@ -118,13 +118,14 @@ skills/log/SKILL.md              reads the decision log
 agents/open-track.md             free proposal, read-only
 agents/by-the-book.md            one card, read-only
 agents/blind-judge.md            stands in for Jev
-hooks/hooks.json                 PostToolUse on Edit, Write, MultiEdit
+hooks/hooks.json                 PostToolUse on Edit, Write, MultiEdit (the note);
+                                 PreToolUse on Agent and PostToolUse on the core tools (the line)
 catalog/catalog.toml             14 smells, 9 entries
 catalog/cards/*.md               fits when, steps, traps, done when
-lib/crossroads/                  pure: ground, tracks, judge, card, stats, measure, nudge
+lib/crossroads/                  pure: ground, tracks, judge, card, stats, measure, nudge, announce
                                  shell: api, jev, store, config
-scripts/                         mcp_server.py, crossroads.py, nudge.py
-tests/                           57 tests, no network
+scripts/                         mcp_server.py, crossroads.py, nudge.py, announce.py
+tests/                           63 tests, no network
 ```
 
 Every step is a pure function between two shell calls, as in the other tools: `packet()` → decider → `decide()`.
@@ -143,18 +144,29 @@ crossroads needs no Anthropic key. The session is Claude.
 
 ## What is verified, and what is not
 
+This section was last brought in line with the evidence on 2026-11-30, for version 0.1.1.
+
 **Verified**
 
-- 57 tests, no network: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook script as a subprocess, and the MCP server as a subprocess.
+- 63 tests, no network, one of them skipped when `typesafe-sdk` is not installed: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook scripts as subprocesses, and the MCP server as a subprocess.
 - The Jev adapter and `typesafe-sdk` 0.7.6 send the same request body to a local System One endpoint. Retries on 503, a hard stop on 401, and a missing or mistyped answer are tested.
 - The MCP server completes a handshake, tool listing and tool calls with the official `mcp` Python client 2.3.0.
-- `claude plugin validate --strict` passes on Claude Code 2.1.332. A marketplace install loads 2 skills, 3 agents, 1 hook and 1 MCP server, at about 400 tokens always-on.
+- `claude plugin validate --strict` passed on Claude Code 2.1.332 for version 0.1.0. A marketplace install of 0.1.0 loaded 2 skills, 3 agents, 1 hook and 1 MCP server, at about 400 tokens always-on. Version 0.1.1, which adds two hook entries, passed `--strict` again on 2026-11-30, with only an ICON_MISSING warning.
 - A full open → judge → choose → close run through the command line on a sample file.
+- **A live Claude Code session has run the skill end to end.** On 2026-11-30, in the relai-board repository, case `20261130-091713-5c8d9f` on `startPush` in `src/components/PushModal.tsx` went through every step: observe, ground, the entry pick, both tracks, the blind judgment, the choice, the apply and the record. The person chose the catalog proposal, Claude applied it with tests passing, and the outcome was recorded at 09:22 UTC; the change was committed in relai-board as `c301389`. Earlier the same day, case `20261130-085949-168ce2` on `handleAddFromMarkdown` in `src/App.tsx` ran without a key as far as the stand-in's verdict, with the `blind-judge` agent deciding, and was never chosen, so it is not in the record.
+- **The live Jev API has answered both questions.** In case `20261130-091713-5c8d9f`, Jev picked `functional-core-shell` at probability 0.57 with confidence 0.35, then judged the two proposals blind and chose the open track at probability 0.73 with confidence 0.60, which the code counted as a clear verdict. The decision is in `relai-board/.crossroads/decisions.jsonl` with `calibrated: true`, and the person chose against the verdict without giving a reason. This is one decision; nothing has been tuned from it.
+- **The note after an edit has fired in a live session.** On 2026-11-30 at 08:48 UTC, in a session in this repository, an edit to `crossroads/lib/crossroads/announce.py` made the PostToolUse hook add its note to Claude's context for `from_result` (cognitive complexity 19, nesting 3, 23 lines). The evidence is the session transcript, not a case, because a note opens no case.
+- **The announce hook (version 0.1.1) runs on the real events.** On 2026-11-30, a headless run of Claude Code 2.1.332 in a throwaway directory, with the mock Jev, captured a PreToolUse event with `tool_name` `Agent` and `subagent_type` `crossroads:open-track`, and a PostToolUse event for `open_case` whose `tool_response` is a list of content blocks, `[{"type": "text", "text": "<the server's JSON>"}]`. Both events are test fixtures now, `announce.from_result` reads exactly that shape, and the stream carried the line as an informational system message, which is the documented path for `systemMessage`. Earlier relai-board sessions on the same day show the PreToolUse lines for all three agents and the PostToolUse lines for `open_case` and `judge_case`.
+- **The announce line shows in the interactive terminal.** On 2026-11-30, in a relai-board session with the key set, case `20261130-160234-f8252d` on `handleAddFromMarkdown` in `src/App.tsx` showed the user four lines: `open_case` asking Jev for the catalog entry, the PreToolUse lines for the open track and for by the book, and `judge_case` asking Jev to judge. Jev then chose the catalog track at 0.55 against 0.44 with confidence 0.33, a close call.
 
 **Not verified**
 
-- No live Claude Code session has run the skill. The workspace it was built in could not authenticate one. The skill text, the three agent prompts and the hook's note are untested for behaviour.
-- No call has reached the live Jev API. The questions and every threshold are untuned.
+- **The announce line after a failed Jev call.** Version 0.1.1 writes it after the call instead of before it, and it is tested, but it has not been seen live. The PreToolUse line for the stand-in judge has also not been seen in the terminal with this version, because the run that showed the lines had a key.
+- **The stand-in against Jev.** No unit has been run both with and without the key, so how often the `blind-judge` agent agrees with Jev is unknown.
+- **The thresholds.** 0.6 confidence, 0.15 margin, 0.8 for "same change" and the nudge's 15 / 5 / 80 are untuned starting values. One calibrated decision is not enough to tune them.
+- **The cards.** The nine cards were written for this plugin and have been followed once, in the live case above. Whether they serve better than the triage catalog's own playbooks is untested.
+- **What Jev's `confidence` means.** It is not the top probability (0.35 against 0.57 for the entry pick, 0.60 against 0.73 for the judgment), and the code reads it two ways: `judge.decide` gates on confidence and margin, while `tracks.decide_pick` ignores it and accepted an entry at 0.35. Plan item 5 in `crossroads-plan.md` is to pin this down.
+- **The skill text and the three agent prompts beyond one case.** One full run and one partial run show the steps work; they say nothing yet about how the proposals or the agent chooser behave across units and languages.
 
 ## Assumptions to check
 
@@ -168,9 +180,10 @@ crossroads needs no Anthropic key. The session is Claude.
 
 ## Next steps
 
-1. Run `/crossroads:smell` on three functions you already have an opinion about, without a key. Read the two proposals before the card.
-2. Set the key and run the same three. Compare Jev's verdict with the stand-in's.
-3. After ten decisions, read `/crossroads:log`. Tune the thresholds only from there.
-4. Replace the cards with the triage catalog's own playbooks.
-5. Add an open-track technique to the catalog once it has won three times.
-6. Wire `--chooser handoff` into the night runner, so an unattended run leaves a card instead of a refactoring.
+The ordered work now lives in `crossroads-plan.md`, section "Before the survey"; this list only summarises where it stands as of 2026-11-30. The first runs have happened: one function was run end to end with the key (relai-board case `20261130-091713-5c8d9f`) and one was run without it but never chosen (case `20261130-085949-168ce2`), so the original first two steps are begun but not finished.
+
+1. Commit the announce hook together with this document (plan items 2 and 3).
+2. Pin down what Jev's `confidence` and probabilities mean, with numbers, before any threshold depends on them (plan item 5).
+3. Reach ten decisions, six of them calibrated, in at least two languages, with at least three units run both with and without the key so the stand-in can be compared with Jev. Then read `/crossroads:log` and tune the thresholds only from there (plan item 6).
+4. Let a case be abandoned before it is chosen, so unchosen runs such as `20261130-085949-168ce2` stay in the record (plan item 7).
+5. Replace the cards with the triage catalog's own playbooks, add an open-track technique to the catalog once it has won three times, and wire `--chooser handoff` into the night runner. The playbooks and the night runner are plan item 8; the open-track rule is not in the plan yet.

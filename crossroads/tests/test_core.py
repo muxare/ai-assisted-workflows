@@ -331,6 +331,8 @@ class ApiTests(unittest.TestCase):
                                  "catalog_proposal": proposal("Catalog idea")}, self.env)
         self.assertEqual(judged["status"], "judged")
         self.assertEqual(judged["verdict"]["decider"], "mock")
+        self.assertEqual(opened["asked"], "crossroads: asked Jev (mock) which catalog entry (decision-table, functional-core-shell, or none) would make `quote` easier to change.")
+        self.assertEqual(judged["asked"], "crossroads: asked Jev (mock) which of two unnamed proposals for `quote` to carry out, or to leave it as it is.")
         self.assertIn("Mock decider's verdict", judged["card"])
         refused = api.choose({"case_id": opened["case_id"], "pick": "open", "by": "agent", "reason": "ok"}, self.env)
         self.assertIn("must give its reason", refused["error"])
@@ -375,6 +377,11 @@ class ApiTests(unittest.TestCase):
         waiting = api.judge_case({"case_id": opened["case_id"], "open_proposal": proposal(), "catalog_proposal": proposal()}, env)
         self.assertEqual(waiting["status"], "needs_answers")
         self.assertIn("Jev request failed", waiting["reason"])
+        # The line the user sees must not claim Jev answered when the call failed.
+        self.assertEqual(opened["asked"], "crossroads: tried to ask Jev which catalog entry (decision-table, functional-core-shell, or none) would make "
+                                          "`quote` easier to change, but the call failed; the heaviest smell picked the entry instead.")
+        self.assertEqual(waiting["asked"], "crossroads: tried to ask Jev which of two unnamed proposals for `quote` to carry out, "
+                                           "or to leave it as it is, but the call failed; Claude will stand in for Jev.")
 
     def test_gates(self):
         self.assertEqual(self.open(smells=[{"id": "if_ladder", "quote": "not in the file at all"}])["status"], "nothing_grounded")

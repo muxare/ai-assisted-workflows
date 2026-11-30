@@ -10,7 +10,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, card, ground, jev, judge, measure, stats, store, tracks
+from . import __version__, announce, card, ground, jev, judge, measure, stats, store, tracks
 from .config import ConfigError, load_catalog, load_config
 
 Fail = (ConfigError, store.StoreError, judge.JudgeError)
@@ -101,6 +101,7 @@ def open_case(args: dict, env: dict | None = None) -> dict:
         name, ask = _decider(cfg, env)
         answer = None
         note = ""
+        asked = ""
         if cands and ask:
             state = {"language": case["lang"], "unit": case["unit"], "task_in_progress": case["task"] or "none stated",
                      "code": ground.numbered(lines, start, end),
@@ -108,7 +109,8 @@ def open_case(args: dict, env: dict | None = None) -> dict:
             try:
                 answer = ask(state, tracks.pick_question(cands, catalog)).get("entry")
             except jev.DeciderError as error:
-                note = str(error)
+                note = str(error) or "the Jev call failed"
+            asked = announce.jev_entry(case["unit"], [c["entry"] for c in cands], name, failed=bool(note))
         pick = tracks.decide_pick(cands, answer, catalog)
         if pick["picked_by"] == "jev" and name == "mock":
             pick["picked_by"] = "mock"
@@ -120,7 +122,8 @@ def open_case(args: dict, env: dict | None = None) -> dict:
         briefs = {"open": tracks.brief_open(case),
                   "catalog": tracks.brief_catalog(case, entry.card, entry.title) if entry else None}
         return {
-            "status": "open", "case_id": case["id"], "file": rel, "unit": case["unit"],
+            "status": "open", "case_id": case["id"], **({"asked": asked} if asked else {}),
+            "file": rel, "unit": case["unit"],
             "lines": [start, end], "smells": grounded, "dropped": dropped, "catalog": pick,
             "chooser": cfg["chooser"], "briefs": briefs,
             "next": ("Give briefs.open to the open-track agent and briefs.catalog to the by-the-book agent, in parallel, "
@@ -171,6 +174,7 @@ def judge_case(args: dict, env: dict | None = None) -> dict:
         answers = None
         calibrated = name in ("jev", "mock")
         jev_error = ""
+        asked = ""
         if pkt["questions"]:
             if args.get("answers") is not None:
                 answers, problems = judge.normalize_standin(args["answers"], pkt["questions"])
@@ -181,11 +185,12 @@ def judge_case(args: dict, env: dict | None = None) -> dict:
                 try:
                     answers = ask(pkt["state"], pkt["questions"])
                 except jev.DeciderError as error:
-                    jev_error = str(error)
+                    jev_error = str(error) or "the Jev call failed"
+                asked = announce.jev_judge(case["unit"], len(pkt["slots"]), name, failed=bool(jev_error))
             if answers is None:
                 store.save_case(project, case)
                 return {
-                    "status": "needs_answers", "case_id": case["id"],
+                    "status": "needs_answers", "case_id": case["id"], **({"asked": asked} if asked else {}),
                     "reason": jev_error or "no TYPESAFE_API_KEY, so a model stands in for Jev",
                     "packet": {"state": pkt["state"], "questions": pkt["questions"],
                                "answer_form": judge.standin_form(pkt["questions"])},
@@ -197,7 +202,7 @@ def judge_case(args: dict, env: dict | None = None) -> dict:
         case.update({"slots": pkt["slots"], "verdict": verdict, "options": opts})
         store.save_case(project, case)
         return {
-            "status": "judged", "case_id": case["id"], "verdict": verdict, "options": opts,
+            "status": "judged", "case_id": case["id"], **({"asked": asked} if asked else {}), "verdict": verdict, "options": opts,
             "card": card.render(case, proposals, verdict), "chooser": cfg["chooser"],
             "next": "Show the card as it is. Then let the chooser pick one option id and call choose. Change no code before that.",
         }

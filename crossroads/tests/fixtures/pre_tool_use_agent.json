@@ -1,0 +1,19 @@
+{
+  "session_id": "00000000-0000-0000-0000-000000000000",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/00000000-0000-0000-0000-000000000000.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "00000000-0000-0000-0000-000000000001",
+  "permission_mode": "auto",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+    "description": "Open-track proposal for quote",
+    "prompt": "Write one proposal for what to do about the smells below.\n\nFile: pricing.py (lines 1-12), unit `quote`, language python\nTask in progress: none stated\n\nSmells seen in this unit (each quote was checked against the file):\n- lookup_switch: 4 or more branches that only return or assign a value\n  line 6: `elif order.kind == \"b\":`\n  note: branches only return a value\n\nYour track: OPEN. You are not limited to any catalog. Use everything you know: named refactorings, language idioms, domain modelling, deleting code, or leaving it alone. Propose the smallest change that removes the cause, not the symptom, and name the technique if it has a name.\n\nRead the unit and whatever it calls or is called by before you answer. Do not edit anything.\nIf the right answer is to change nothing, say so with \"action\": \"leave\" and put the reason in \"summary\".\n\nReturn exactly one JSON object and no other text:\n{\n  \"action\": \"refactor\" or \"leave\",\n  \"title\": \"what you would do, at most 80 characters\",\n  \"technique\": \"the name this technique goes by, or \\\"none\\\"\",\n  \"summary\": \"what changes and why that removes the cause of the smells, at most 400 characters\",\n  \"steps\": [\"1 to 7 ordered steps, each small enough to verify on its own\"],\n  \"sketch\": \"the shape of the code afterwards: signatures and the key lines, not the whole implementation\",\n  \"files\": [\"every file the change touches, relative to the repository root\"],\n  \"behavior_change\": false,\n  \"risk\": \"what could break and what it costs, at most 300 characters\",\n  \"leaves\": \"what this does not fix, at most 300 characters\"\n}\n",
+    "subagent_type": "crossroads:open-track",
+    "run_in_background": false
+  },
+  "tool_use_id": "toolu_01RRDYUPaqSAPyLUwtxVtVk6"
+}

@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "lib"))
 
-from crossroads import __version__, jev, measure, nudge  # noqa: E402
+from crossroads import __version__, announce, jev, measure, nudge  # noqa: E402
 from crossroads.config import load_config  # noqa: E402
 
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -271,6 +271,72 @@ class HookScriptTests(unittest.TestCase):
                 self.assertEqual((result.returncode, result.stdout), (0, ""))
 
 
+class AnnounceTests(unittest.TestCase):
+    def run_hook(self, event, **env_over):
+        env = {k: v for k, v in os.environ.items() if k != "CROSSROADS_ANNOUNCE"} | env_over
+        return subprocess.run([sys.executable, str(ROOT / "scripts" / "announce.py")],
+                              input=json.dumps(event) if isinstance(event, dict) else event,
+                              capture_output=True, text=True, env=env, timeout=30)
+
+    def test_agent_lines_name_the_unit_and_the_entry(self):
+        brief = 'File: a.py (lines 1-9), unit `quote`, language python\nApply the catalog entry "Decision table" and nothing else.'
+        self.assertEqual(announce.agent({"subagent_type": "crossroads:by-the-book", "prompt": brief}),
+                         'crossroads: asking Claude (by the book) to apply "Decision table" to `quote`.')
+        self.assertIn("(open track) for a proposal on `quote`", announce.agent({"subagent_type": "crossroads:open-track", "prompt": brief}))
+        packet = json.dumps({"state": {"unit": "quote"}, "questions": {}})
+        self.assertIn("unnamed proposals for `quote`", announce.agent({"subagent_type": "crossroads:blind-judge", "prompt": packet}))
+        self.assertIsNone(announce.agent({"subagent_type": "Explore", "prompt": brief}))
+
+    def test_result_line_is_read_from_the_content_blocks(self):
+        # Claude Code hands PostToolUse the MCP result's content blocks: [{"type": "text", "text": "<JSON>"}].
+        line = announce.jev_judge("quote", 2)
+        text = json.dumps({"status": "judged", "asked": line})
+        for shape in ([{"type": "text", "text": text}], [{"type": "image"}, {"type": "text", "text": text}], json.loads(text)):
+            self.assertEqual(announce.from_result(shape), line)
+        for nothing in (None, "", "not json", text, 42, [], [None], [{"type": "text"}], [{"type": "text", "text": "not json"}],
+                        [{"type": "text", "text": "[]"}], [{"type": "text", "text": "{}"}], {"status": "open"},
+                        {"asked": "rm -rf"}, {"asked": ["crossroads: x"]}, {"content": [{"type": "text", "text": text}]}):
+            self.assertIsNone(announce.from_result(nothing))
+
+    def test_captured_post_tool_use_event_gives_the_line(self):
+        # Captured from a headless Claude Code 2.1.332 session on 2026-11-30, with personal paths and ids scrubbed.
+        event = json.loads((FIXTURES / "post_tool_use_open_case.json").read_text())
+        self.assertEqual((event["hook_event_name"], event["tool_name"]), ("PostToolUse", "mcp__plugin_crossroads_core__open_case"))
+        expected = "crossroads: asked Jev (mock) which catalog entry (decision-table, or none) would make `quote` easier to change."
+        self.assertEqual(announce.from_result(event["tool_response"]), expected)
+        self.assertEqual(json.loads(self.run_hook(event).stdout), {"systemMessage": expected})
+
+    def test_captured_pre_tool_use_event_names_the_agent(self):
+        # The subagent tool is named Agent in the hook input, and the plugin agent keeps its plugin prefix.
+        event = json.loads((FIXTURES / "pre_tool_use_agent.json").read_text())
+        self.assertEqual((event["tool_name"], event["tool_input"]["subagent_type"]), ("Agent", "crossroads:open-track"))
+        self.assertEqual(json.loads(self.run_hook(event).stdout),
+                         {"systemMessage": "crossroads: asking Claude (open track) for a proposal on `quote`, from everything it knows."})
+
+    def test_failed_jev_lines_say_so(self):
+        self.assertEqual(announce.jev_judge("quote", 1, "jev", failed=True),
+                         "crossroads: tried to ask Jev whether to carry out the proposal for `quote`, or to leave it as it is, "
+                         "but the call failed; Claude will stand in for Jev.")
+        self.assertTrue(announce.jev_entry("", ["decision-table"], failed=True).startswith("crossroads: tried to ask Jev which catalog entry"))
+        self.assertNotIn("tried", announce.jev_entry("quote", ["decision-table"]))
+
+    def test_hook_prints_a_system_message_and_never_fails(self):
+        pre = {"hook_event_name": "PreToolUse", "tool_name": "Agent",
+               "tool_input": {"subagent_type": "crossroads:open-track", "prompt": "unit `quote`"}}
+        out = json.loads(self.run_hook(pre).stdout)
+        self.assertEqual(set(out), {"systemMessage"})
+        self.assertIn("`quote`", out["systemMessage"])
+        post = {"hook_event_name": "PostToolUse", "tool_name": "mcp__plugin_crossroads_core__judge_case",
+                "tool_response": [{"type": "text", "text": json.dumps({"asked": announce.jev_judge("quote", 1)})}]}
+        self.assertIn("whether to carry out the proposal for `quote`", json.loads(self.run_hook(post).stdout)["systemMessage"])
+        self.assertEqual(self.run_hook(pre, CROSSROADS_ANNOUNCE="off").stdout, "")
+        failed = {"hook_event_name": "PostToolUse", "tool_name": "mcp__plugin_crossroads_core__judge_case", "tool_response": "Error: boom"}
+        self.assertEqual(self.run_hook(failed).stdout, "")
+        for junk in ("not json", "{}", "", "[]"):
+            result = self.run_hook(junk)
+            self.assertEqual((result.returncode, result.stdout), (0, ""))
+
+
 class McpServerTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -319,10 +385,12 @@ class McpServerTests(unittest.TestCase):
                                                     "smells": [{"id": "other:null-check", "quote": "if order is None:", "note": "n"}]})
         self.assertFalse(is_error)
         self.assertEqual((opened["status"], opened["catalog"]["entry"]), ("open", None))
+        self.assertNotIn("asked", opened)  # no catalog entry fits, so Jev was not asked which one
         proposal = {"action": "refactor", "title": "Guard at the edge", "technique": "Introduce Null Object", "summary": "S.",
                     "steps": ["a"], "files": ["pricing.py"], "behavior_change": False}
         is_error, judged = self.call("judge_case", {"case_id": opened["case_id"], "open_proposal": proposal})
         self.assertEqual((is_error, judged["status"], [o["id"] for o in judged["options"]]), (False, "judged", ["open", "leave"]))
+        self.assertEqual(judged["asked"], "crossroads: asked Jev (mock) whether to carry out the proposal for `quote`, or to leave it as it is.")
         is_error, refused = self.call("choose", {"case_id": opened["case_id"], "pick": "catalog", "by": "human"})
         self.assertTrue(is_error)
         is_error, chosen = self.call("choose", {"case_id": opened["case_id"], "pick": "open", "by": "human"})
