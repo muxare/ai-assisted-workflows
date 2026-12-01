@@ -11,4 +11,4 @@ The plan is `crossroads/docs/crossroads-plan.md`. The survey design, approved on
 
 Plan item 9, added on 2026-12-01, is an experiment with several parallel Jev calls to get past close calls. It waits for item 6; item 5 found one packet stable across five sends, so close-call stability is what it must measure.
 
-Waiting on the user: the choices on `/crossroads:smell` runs for item 6, and a go to commit the margin gate and entry flag, then to push `feat/crossroads-jev-semantics` and open its PR.
+Waiting on the user: the choices on `/crossroads:smell` runs for item 6, and review and merge of PR #5 (`feat/crossroads-jev-semantics`: Jev semantics, the margin gate and the entry flag).
