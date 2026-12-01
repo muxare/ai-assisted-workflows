@@ -81,7 +81,9 @@ def verdict_line(verdict: dict) -> str:
     p = verdict["p"]
     spread = ", ".join(f"{TRACK_NAME[k].lower()} {p[k]:.2f}" for k in ("catalog", "open", "leave") if k in p)
     firm = "clear" if verdict["clear"] else "a close call"
-    line = f"**{who}'s verdict:** {name} ({spread}; confidence {verdict['confidence']:.2f}), {firm}."
+    margin = verdict.get("margin")
+    detail = f"; margin {margin:.2f}" if margin is not None else ""
+    line = f"**{who}'s verdict:** {name} ({spread}{detail}), {firm}."
     if verdict["same"] is not None:
         line += f" Same change? {verdict['same']:.2f}."
     return line
@@ -114,6 +116,12 @@ def render(case: dict, proposals: dict, verdict: dict) -> str:
     catalog = case.get("catalog", {})
     if not proposals.get("catalog"):
         out.append(f"**Catalog track:** no proposal ({catalog.get('reason', 'no entry picked')}).")
+        out.append("")
+    elif catalog.get("close"):
+        runner = catalog.get("runner_up")
+        rp = catalog.get("probabilities", {}).get(runner)
+        other = f" over `{runner}` ({catalog['p']:.2f} against {rp:.2f})" if runner and rp is not None and catalog.get("p") is not None else ""
+        out.append(f"**Catalog entry was a close call:** `{catalog['entry']}`{other}. The catalog proposal may rest on a weak pick.")
         out.append("")
     out.append(verdict_line(verdict))
     if len(verdict.get("order", [])) == 2:

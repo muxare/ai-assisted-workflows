@@ -39,7 +39,7 @@ def quote(order, customer, db):
 LADDER = 'elif customer["tier"] == "gold" and order["region"] == "EU":'
 CLOCK = "if datetime.datetime.now().weekday() == 4:"
 LIMITS = {"max_smells": 6, "min_quote_chars": 6, "other_weight": 2, "max_unit_lines": 250}
-JUDGE = {"min_confidence": 0.6, "min_margin": 0.15, "same_threshold": 0.8}
+JUDGE = {"min_margin": 0.45, "same_threshold": 0.8}
 
 
 def proposal(title="Do the thing", action="refactor", **over):
@@ -86,7 +86,7 @@ class CatalogTests(unittest.TestCase):
             (project / ".crossroads").mkdir()
             (project / ".crossroads" / "config.toml").write_text('chooser = "agent"\n[judge]\nmin_margin = 0.3\n')
             cfg = load_config(project, {})
-            self.assertEqual((cfg["chooser"], cfg["judge"]["min_margin"], cfg["judge"]["min_confidence"]), ("agent", 0.3, 0.6))
+            self.assertEqual((cfg["chooser"], cfg["judge"]["min_margin"], cfg["judge"]["same_threshold"]), ("agent", 0.3, 0.8))
             self.assertEqual(load_config(project, {"CROSSROADS_CHOOSER": "handoff"})["chooser"], "handoff")
             with self.assertRaises(ConfigError):
                 load_config(project, {"CROSSROADS_DECIDER": "gpt"})
@@ -161,6 +161,10 @@ class TrackTests(unittest.TestCase):
         cands = tracks.candidates(self.smells, self.catalog, "python")
         jev_pick = tracks.decide_pick(cands, choice("functional-core-shell", {"functional-core-shell": 0.7, "decision-table": 0.2, "none": 0.1}), self.catalog)
         self.assertEqual((jev_pick["entry"], jev_pick["picked_by"], jev_pick["p"]), ("functional-core-shell", "jev", 0.7))
+        self.assertEqual((jev_pick["margin"], jev_pick["runner_up"], jev_pick["close"]), (0.5, "decision-table", None))
+        close = tracks.decide_pick(cands, choice("functional-core-shell", {"functional-core-shell": 0.57, "decision-table": 0.43, "none": 0.0}, 0.35), self.catalog, 0.45)
+        self.assertEqual((close["entry"], close["margin"], close["close"]), ("functional-core-shell", 0.14, True))
+        self.assertFalse(tracks.decide_pick(cands, choice("functional-core-shell", {"functional-core-shell": 0.8, "decision-table": 0.2}), self.catalog, 0.45)["close"])
         none = tracks.decide_pick(cands, choice("none", {"none": 0.8}), self.catalog)
         self.assertEqual((none["entry"], none["picked_by"]), (None, "jev"))
         injected = tracks.decide_pick(cands, choice("rewrite-in-rust", {}), self.catalog)
@@ -233,12 +237,16 @@ class JudgeTests(unittest.TestCase):
         self.assertFalse(verdict["merged"])
         self.assertEqual(verdict["scores"][second], {"fix": 3.0, "fit": 3.0, "risk": 3.0})
 
-    def test_close_call_on_low_confidence_or_thin_margin(self):
+    def test_clear_depends_on_the_margin_alone(self):
         pkt = self.packet()
-        thin = {"pick": choice("proposal_1", {"proposal_1": 0.45, "proposal_2": 0.40, "leave": 0.15}, 0.9), "same": {"type": "noul", "noul": 0.0}}
-        self.assertFalse(judge.decide(pkt, thin, JUDGE, "jev", True)["clear"])
-        unsure = {"pick": choice("proposal_1", {"proposal_1": 0.8, "proposal_2": 0.1, "leave": 0.1}, 0.4), "same": {"type": "noul", "noul": 0.0}}
-        self.assertFalse(judge.decide(pkt, unsure, JUDGE, "jev", True)["clear"])
+
+        def verdict(probs, confidence):
+            return judge.decide(pkt, {"pick": choice("proposal_1", probs, confidence), "same": {"type": "noul", "noul": 0.0}}, JUDGE, "jev", True)
+
+        thin = verdict({"proposal_1": 0.70, "proposal_2": 0.30, "leave": 0.0}, 0.9)
+        self.assertEqual((thin["margin"], thin["clear"]), (0.4, False))
+        live = verdict({"proposal_1": 0.73, "proposal_2": 0.26, "leave": 0.01}, 0.1)
+        self.assertEqual((live["margin"], live["clear"]), (0.47, True))
 
     def test_same_change_merges_and_margin_uses_the_sum(self):
         pkt = self.packet()
@@ -286,11 +294,11 @@ class CardTests(unittest.TestCase):
     def test_card_shows_both_tracks_verdict_and_blindness(self):
         proposals = {"open": proposal("Open idea", sketch="open sketch"), "catalog": proposal("Catalog | idea")}
         pkt = judge.packet(case(), proposals, "code")
-        answers = {"pick": choice("proposal_1", {"proposal_1": 0.6, "proposal_2": 0.3, "leave": 0.1}, 0.7), "same": {"type": "noul", "noul": 0.2},
+        answers = {"pick": choice("proposal_1", {"proposal_1": 0.75, "proposal_2": 0.2, "leave": 0.05}, 0.7), "same": {"type": "noul", "noul": 0.2},
                    "fix_1": {"type": "score", "score": 2.4}, "fix_2": {"type": "score", "score": 1.0}}
         verdict = judge.decide(pkt, answers, JUDGE, "jev", True)
         text = card.render(case(), proposals, verdict)
-        for part in ("| Proposal | Catalog \\| idea | Open idea |", "**Jev's verdict:**", "confidence 0.70", "clear", "Judged blind", "open sketch", "Removes the cause"):
+        for part in ("| Proposal | Catalog \\| idea | Open idea |", "**Jev's verdict:**", "margin 0.55), clear", "Judged blind", "open sketch", "Removes the cause"):
             self.assertIn(part, text)
         options = card.options(case(), proposals, verdict)
         self.assertEqual([o["id"] for o in options], ["catalog", "open", "leave"])
