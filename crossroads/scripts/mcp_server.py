@@ -95,7 +95,7 @@ def tools() -> list[dict]:
                     "case_id": {"type": "string"},
                     "pick": {"type": "string", "description": "An option id from judge_case: catalog, open, agreed or leave."},
                     "by": {"type": "string", "enum": ["human", "agent"]},
-                    "reason": {"type": "string", "description": "Why this option. Required when by is agent."},
+                    "reason": {"type": "string", "description": "Why this option. Required when by is agent. Optional for a person: when they go against a clear verdict, ask for one line and pass what they say, or empty."},
                 },
                 "required": ["case_id", "pick", "by"],
             },

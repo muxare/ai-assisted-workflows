@@ -8,11 +8,19 @@ def _rate(hits: int, total: int) -> dict:
     return {"n": total, "hits": hits, "rate": round(hits / total, 2) if total else None}
 
 
+def _overrode(d: dict) -> bool:
+    """Records written before the field existed derive it from clear and followed_verdict."""
+    if "overrode_clear_verdict" in d:
+        return bool(d["overrode_clear_verdict"])
+    return bool(d.get("clear")) and d.get("followed_verdict") is False
+
+
 def summarize(records: list[dict]) -> dict:
     decisions = [r for r in records if r.get("type") == "decision"]
     outcomes = {r["case"]: r for r in records if r.get("type") == "outcome" and "case" in r}
     judged = [d for d in decisions if d.get("decider") not in (None, "none")]
     clear = [d for d in judged if d.get("clear")]
+    overrides = [d for d in clear if _overrode(d) and d.get("by") == "human"]  # an agent must always give a reason
     two = [d for d in judged if len(d.get("order", [])) == 2 and d.get("verdict") in ("catalog", "open")]
     open_wins = Counter()
     gaps = Counter()
@@ -36,6 +44,7 @@ def summarize(records: list[dict]) -> dict:
         "deciders": dict(Counter(d.get("decider") for d in judged)),
         "chooser_followed_verdict": _rate(sum(1 for d in judged if d.get("followed_verdict")), len(judged)),
         "chooser_followed_clear_verdict": _rate(sum(1 for d in clear if d.get("followed_verdict")), len(clear)),
+        "clear_overrides_with_reason": _rate(sum(1 for d in overrides if str(d.get("reason") or "").strip()), len(overrides)),
         "verdict_went_to_first_shown": _rate(sum(1 for d in two if d["verdict"] == d["order"][0]), len(two)),
         "no_catalog_entry": sum(1 for d in decisions if not d.get("catalog_entry")),
         "open_track_wins_by_technique": dict(open_wins.most_common()),
@@ -61,6 +70,7 @@ def render(summary: dict) -> str:
         f"Chosen by: {pairs(summary['chosen_by'])}",
         f"Verdicts: {pairs(summary['verdicts'])} (deciders: {pairs(summary['deciders'])})",
         f"Chooser followed the verdict: {rate('chooser_followed_verdict')}; when the verdict was clear: {rate('chooser_followed_clear_verdict')}",
+        f"Clear verdicts overridden by a person: {summary['clear_overrides_with_reason']['n']}; with a reason: {rate('clear_overrides_with_reason')}",
         f"Verdict went to the proposal shown first: {rate('verdict_went_to_first_shown')} (50% means no position bias)",
         f"Cases with no catalog entry: {summary['no_catalog_entry']}",
         f"Open-track wins, by technique: {pairs(summary['open_track_wins_by_technique'])}",

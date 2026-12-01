@@ -204,7 +204,8 @@ def judge_case(args: dict, env: dict | None = None) -> dict:
         return {
             "status": "judged", "case_id": case["id"], **({"asked": asked} if asked else {}), "verdict": verdict, "options": opts,
             "card": card.render(case, proposals, verdict), "chooser": cfg["chooser"],
-            "next": "Show the card as it is. Then let the chooser pick one option id and call choose. Change no code before that.",
+            "next": ("Show the card as it is. Then let the chooser pick one option id and call choose. Change no code before that. "
+                     "If a person picks an option with overrides_clear_verdict, ask them for an optional one-line reason first."),
         }
     except Fail as error:
         return _fail(str(error))
@@ -244,8 +245,8 @@ def choose(args: dict, env: dict | None = None) -> dict:
             "verdict": verdict["pick"], "p": verdict["p"], "confidence": verdict["confidence"],
             "clear": verdict["clear"], "same": verdict["same"], "merged": verdict["merged"], "scores": verdict["scores"],
             "pick": track, "by": by, "reason": reason,
-            "followed_verdict": None if verdict["decider"] == "none" else track == verdict["pick"] or (
-                verdict["merged"] and track != "leave" and verdict["pick"] != "leave"),
+            "followed_verdict": card.follows_verdict(track, verdict),
+            "overrode_clear_verdict": card.overrides_clear_verdict(track, verdict),
         })
         if track == "leave":
             return {"status": "closed", "case_id": case["id"], "pick": "leave",

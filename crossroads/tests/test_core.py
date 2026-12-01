@@ -297,6 +297,23 @@ class CardTests(unittest.TestCase):
         marked = [o["id"] for o in options if "the judge's pick" in o["description"]]
         self.assertEqual(marked, [verdict["pick"]])
 
+    def test_options_flag_a_clear_verdict_override(self):
+        proposals = {"open": proposal("Open idea"), "catalog": proposal("Catalog idea")}
+
+        def flags(**verdict):
+            base = {"decider": "jev", "pick": "open", "clear": True, "merged": False, "calibrated": True, "p": {}}
+            return {o["id"]: o["overrides_clear_verdict"] for o in card.options(case(), proposals, {**base, **verdict})}
+
+        self.assertEqual(flags(), {"catalog": True, "open": False, "leave": True})
+        self.assertEqual(flags(clear=False), {"catalog": False, "open": False, "leave": False})
+        self.assertEqual(flags(clear=None, calibrated=False), {"catalog": False, "open": False, "leave": False})
+        self.assertEqual(flags(merged=True, p={"open": 0.4, "catalog": 0.3, "leave": 0.3}), {"agreed": False, "leave": True})
+        self.assertEqual(flags(pick="leave"), {"catalog": True, "open": True, "leave": False})
+        self.assertEqual(flags(decider="none", pick="leave"), {"catalog": False, "open": False, "leave": False})
+        # The flag and the logged followed_verdict come from one rule.
+        self.assertIsNone(card.follows_verdict("open", {"decider": "none", "pick": "leave"}))
+        self.assertTrue(card.follows_verdict("catalog", {"decider": "jev", "pick": "open", "merged": True}))
+
     def test_card_without_catalog_entry(self):
         c = case(entry=None)
         c["catalog"]["reason"] = "no catalog entry maps to these smells"
@@ -340,6 +357,10 @@ class ApiTests(unittest.TestCase):
         self.assertIn("pick must be one of: catalog, open, leave", refused["error"])
         chosen = api.choose({"case_id": opened["case_id"], "pick": "open", "by": "human"}, self.env)
         self.assertEqual(chosen["status"], "chosen")
+        record = json.loads((self.project / ".crossroads" / "decisions.jsonl").read_text().splitlines()[0])
+        flagged = next(o for o in judged["options"] if o["id"] == "open")["overrides_clear_verdict"]
+        self.assertEqual(record["overrode_clear_verdict"], flagged)
+        self.assertEqual(record["overrode_clear_verdict"], bool(record["clear"]) and record["followed_verdict"] is False)
         self.assertIn("Change only: src/pricing.py", chosen["brief"])
         self.assertIn("already has a choice", api.choose({"case_id": opened["case_id"], "pick": "leave", "by": "human"}, self.env)["error"])
         self.assertIn("outcome must be", api.close_case({"case_id": opened["case_id"], "outcome": "done", "tests": "pass"}, self.env)["error"])
@@ -425,6 +446,22 @@ class StatsTests(unittest.TestCase):
         self.assertEqual((s["smells_outside_catalog"], s["no_catalog_entry"]), ({"other:flag-argument": 1}, 1))
         self.assertIn("Split Phase 2", stats.render(s))
         self.assertEqual(stats.render(stats.summarize([])), "No decisions recorded yet.")
+
+    def test_clear_overrides_count_reasons_and_read_old_records(self):
+        def decision(n, verdict, pick, clear=True, reason="", **extra):
+            return {"type": "decision", "case": str(n), "decider": "jev", "verdict": verdict, "pick": pick, "order": ["open", "catalog"],
+                    "clear": clear, "by": "human", "reason": reason, "followed_verdict": verdict == pick} | extra
+        records = [
+            decision(1, "open", "leave"),  # an old record, written before overrode_clear_verdict existed
+            decision(2, "open", "catalog", reason="The catalog change is smaller.", overrode_clear_verdict=True),
+            decision(3, "open", "leave", reason="  ", overrode_clear_verdict=True),
+            decision(4, "open", "open", overrode_clear_verdict=False),
+            decision(5, "open", "catalog", clear=False, reason="close call", overrode_clear_verdict=False),
+            decision(6, "open", "catalog", reason="An agent always gives a reason.", overrode_clear_verdict=True, by="agent"),
+        ]
+        s = stats.summarize(records)
+        self.assertEqual(s["clear_overrides_with_reason"], {"n": 3, "hits": 1, "rate": 0.33})
+        self.assertIn("Clear verdicts overridden by a person: 3; with a reason: 1 of 3 (33%)", stats.render(s))
 
 
 class FitStateTests(unittest.TestCase):
