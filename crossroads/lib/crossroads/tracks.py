@@ -51,8 +51,12 @@ def pick_question(cands: list[dict], catalog: Catalog) -> dict:
     }}
 
 
-def decide_pick(cands: list[dict], answer: dict | None, catalog: Catalog) -> dict:
-    """The catalog track's entry. Jev's choice when there is one; the heaviest candidate otherwise."""
+def decide_pick(cands: list[dict], answer: dict | None, catalog: Catalog, min_margin: float | None = None) -> dict:
+    """The catalog track's entry. Jev's choice when there is one; the heaviest candidate otherwise.
+
+    A thin margin over the runner-up does not reject Jev's entry, since the blind judgment is the real gate;
+    it marks the pick `close` and names the runner-up, so the card can say so and the log can count it.
+    """
     if not cands:
         return {"entry": None, "picked_by": "none", "reason": "no catalog entry maps to these smells"}
     ids = [c["entry"] for c in cands]
@@ -65,8 +69,12 @@ def decide_pick(cands: list[dict], answer: dict | None, catalog: Catalog) -> dic
     if choice not in ids:
         return {"entry": None, "picked_by": "jev", "candidates": ids, "probabilities": probabilities,
                 "reason": "Jev chose none of the candidates" if choice == "none" else f"answer {choice!r} is not a candidate"}
+    others = sorted(((v, k) for k, v in probabilities.items() if k != choice), reverse=True)
+    runner_up = others[0][1] if others else None
+    margin = round(probabilities.get(choice, 0.0) - (others[0][0] if others else 0.0), 3)
     return {"entry": choice, "title": catalog.entries[choice].title, "picked_by": "jev", "candidates": ids,
-            "p": probabilities.get(choice), "confidence": answer.get("confidence"), "probabilities": probabilities}
+            "p": probabilities.get(choice), "confidence": answer.get("confidence"), "probabilities": probabilities,
+            "margin": margin, "runner_up": runner_up, "close": None if min_margin is None else margin < min_margin}
 
 
 # ------------------------------------------------------------------ briefs

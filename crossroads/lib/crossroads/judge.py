@@ -113,7 +113,7 @@ def decide(pkt: dict, answers: dict | None, cfg: dict, decider: str, calibrated:
     slots = pkt["slots"]
     if not slots:
         return {"decider": "none", "calibrated": False, "order": [], "pick": "leave", "p": {"leave": 1.0},
-                "confidence": None, "clear": None, "same": None, "merged": False, "scores": {},
+                "confidence": None, "margin": None, "clear": None, "same": None, "merged": False, "scores": {},
                 "note": "neither track proposes a change"}
     if not answers or "pick" not in answers:
         raise JudgeError("the decider returned no answer to 'pick'")
@@ -128,18 +128,18 @@ def decide(pkt: dict, answers: dict | None, cfg: dict, decider: str, calibrated:
     same = answers.get("same", {}).get("noul") if len(slots) == 2 else None
     merged = same is not None and same >= cfg["same_threshold"]
     confidence = pick_answer.get("confidence")
-    clear = None
-    if calibrated and confidence is not None:
+    clear = margin = None
+    if calibrated:
         ranked = sorted(p.values(), reverse=True)
         if merged:
             both = p.get("open", 0.0) + p.get("catalog", 0.0)
             ranked = sorted([both, p["leave"]], reverse=True)
-        margin = ranked[0] - (ranked[1] if len(ranked) > 1 else 0.0)
-        clear = confidence >= cfg["min_confidence"] and margin >= cfg["min_margin"]
+        margin = round(ranked[0] - (ranked[1] if len(ranked) > 1 else 0.0), 3)
+        clear = margin >= cfg["min_margin"]
     scores: dict = {}
     for i, track in enumerate(slots.values(), 1):
         scores[track] = {key: round(float(answers[f"{key}_{i}"]["score"]), 2)
                          for key in RUBRICS if isinstance(answers.get(f"{key}_{i}"), dict) and "score" in answers[f"{key}_{i}"]}
     return {"decider": decider, "calibrated": calibrated, "order": pkt["order"], "pick": pick, "p": p,
-            "confidence": None if confidence is None else round(float(confidence), 3), "clear": clear,
+            "confidence": None if confidence is None else round(float(confidence), 3), "margin": margin, "clear": clear,
             "same": None if same is None else round(float(same), 3), "merged": merged, "scores": scores}

@@ -68,7 +68,7 @@ flowchart TD
 | 5b Open | Claude (subagent, read-only) | What would you do, from everything you know? | May answer "leave" |
 | 6 Validate | code | Is each proposal in the form? | Missing title, steps or files, or an absolute path → rejected with the list |
 | 7 Judge | Jev `choice` + `noul` + `score` × 6 | Which proposal, or leave? Same change? Removes the cause, fits, risk? | A choice that is not an option is an error |
-| 8 Decide | code | How firm is the verdict? | Confidence ≥ 0.6 and margin ≥ 0.15 → clear, else a close call. Same ≥ 0.8 → one merged option |
+| 8 Decide | code | How firm is the verdict? | Margin of the top probability over the runner-up ≥ 0.45 → clear, else a close call. Same ≥ 0.8 → one merged option |
 | 9 Choose | person or agent | Catalog, open, or leave as is? | An agent must give a reason; a person who overrides a clear verdict is asked for an optional one. A second choice on one case is refused |
 | 10 Apply | Claude (the session) | Carry out the chosen steps | Only the listed files. One repair, then revert |
 | 11 Record | code | – | One line per choice, one per outcome |
@@ -111,7 +111,7 @@ For the judgment: the same, plus both proposals without their source, and any ar
 
 This section answers plan item 5. The numbers come from one live run of `crossroads/scripts/jev_probe.py` on 2026-12-01 at 19:42 UTC against `jev-latest` at `https://api.typesafe.ai`. The run sent 25 requests and none failed, and its full output is in `.crossroads/jev-probe/20261201T194208Z.json`. The packets are five synthetic judgments and two entry picks written for the probe, not real cases, so the relationships below are firm but the stability figures rest on one packet and should be read as a first measurement.
 
-**For a `choice`, `confidence` is the mean of the top probability and the margin.** Across all seven choice answers, `confidence` equals `(top + margin) / 2` to within 0.01, where margin is the top probability minus the runner-up. A near-twin judgment at 0.67 against 0.32 gets confidence 0.50, and a one-sided one at 0.94 against 0.06 gets 0.91. This also explains the two live answers from 2026-11-30: the entry pick at probability 0.57 with confidence 0.35 implies a runner-up near 0.44, and the judgment at 0.73 with confidence 0.60 implies a runner-up near 0.26. The consequence for the verdict rule is that `min_confidence` already contains the margin. Confidence of at least 0.6 means top plus margin is at least 1.2, and since top cannot exceed 1, the margin is then at least 0.2, so the separate `min_margin` gate of 0.15 can never be the one that turns a verdict into a close call. A clear verdict at the current setting needs roughly 0.70 against 0.30 between two options.
+**For a `choice`, `confidence` is the mean of the top probability and the margin.** Across all seven choice answers, `confidence` equals `(top + margin) / 2` to within 0.01, where margin is the top probability minus the runner-up. A near-twin judgment at 0.67 against 0.32 gets confidence 0.50, and a one-sided one at 0.94 against 0.06 gets 0.91. This also explains the two live answers from 2026-11-30: the entry pick at probability 0.57 with confidence 0.35 implies a runner-up near 0.44, and the judgment at 0.73 with confidence 0.60 implies a runner-up near 0.26. The consequence for the verdict rule is that `min_confidence` already contains the margin. Confidence of at least 0.6 means top plus margin is at least 1.2, and since top cannot exceed 1, the margin is then at least 0.2, so the separate `min_margin` gate of 0.15 could never be the one that turned a verdict into a close call. With two options, top is (1 + margin) / 2, so confidence 0.6 needed a margin of at least 0.467, or about 0.73 against 0.27. The first version of this section, committed earlier on 2026-12-01, said roughly 0.70 against 0.30; that was a mistake, since 0.70 against 0.30 gives confidence 0.55.
 
 **For a `score`, the value is the expected level and `confidence` tracks the top probability.** The returned score equals the probability-weighted mean of the levels to within 0.03 in all 48 score answers, which is why scores such as 1.52 or 3.94 are not whole numbers; on the five-level legend none of 18 scores was a whole number. Confidence follows the top probability (Pearson r 0.95 on the four-level legend and 0.94 on the five-level one) but is not the same field: it falls to 0.0 when the distribution is close to flat, as with 0.27, 0.26, 0.16 and 0.31 over four levels, while the top probability there is still 0.31. The largest gap between the two was 0.31. No exact formula was found, so anything that gates on a score's confidence should treat it as "how peaked the distribution is" and not as a probability.
 
@@ -123,17 +123,16 @@ This section answers plan item 5. The numbers come from one live run of `crossro
 
 **A five-level legend behaves like the four-level one.** Scores spread across the whole range, from 0.18 to 3.94, and the relationship between confidence and the top probability held (r 0.94). Nothing in the run argues against five levels where the distinction is worth asking for.
 
-**Which field each threshold uses.** The thresholds in `config.toml` read these fields:
+**Which field each threshold uses.** On 2026-12-01, after this probe, the verdict was changed to gate on the margin alone, and the entry pick gained a close-call flag. Gating on the probabilities keeps the rule readable on the card ("0.73 against 0.27"), does not depend on Jev's confidence formula, which is confirmed only on seven answers with two or three options, and leaves item 6 one setting to tune instead of two that overlap. A weak entry pick is flagged rather than rejected, because rejecting it would drop the catalog track and the blind judgment of its proposal is the real gate. The thresholds in `config.toml` now read these fields:
 
-| Setting | Value | Reads | What it means, given the above |
+| Setting | Value | Reads | What it means |
 |---|---|---|---|
-| `judge.min_confidence` | 0.6 | `confidence` of the `pick` choice | mean of top and margin at least 0.6; roughly 0.70 against 0.30 between two proposals |
-| `judge.min_margin` | 0.15 | top minus runner-up of the `pick` probabilities | implied by `min_confidence` at its current value, so it never binds |
+| `judge.min_margin` | 0.45 | top minus runner-up of the `pick` probabilities; for a merged pair, both tracks summed against leave | at or above it the verdict is clear, below it a close call; about 0.73 against 0.27, close to the old gate of confidence 0.6 |
+| `judge.min_margin`, again | 0.45 | top minus runner-up of the `entry` probabilities | below it the entry pick is marked `close`; the card says so and names the runner-up, the log records `catalog_pick_close`, and the entry is still used |
 | `judge.same_threshold` | 0.8 | the `same` noul | probability that both proposals are the same change |
-| entry pick (`tracks.decide_pick`) | none | `choice` only | confidence is recorded but not gated, so an entry at confidence 0.35 is accepted |
 | `jev.max_state_chars` | 24,000 | characters of state JSON | our own limit; Jev accepted 96,000 |
 
-Two changes follow from this but are not made here. Either `min_margin` should be dropped, or both gates should be restated in terms of top probability and margin, which are the quantities the confidence is built from. And the entry pick should either gate on confidence or say on the card when it was a close call, as the judgment does.
+Jev's `confidence` is still recorded on the verdict, the entry pick and the log, but no rule reads it. The verdict and the log now also carry the `margin`.
 
 ## Plugin layout
 
@@ -191,7 +190,7 @@ This section was last brought in line with the evidence on 2026-11-30, for versi
 
 - **The announce line after a failed Jev call.** Version 0.1.1 writes it after the call instead of before it, and it is tested, but it has not been seen live. The PreToolUse line for the stand-in judge has also not been seen in the terminal with this version, because the run that showed the lines had a key.
 - **The stand-in against Jev.** No unit has been run both with and without the key, so how often the `blind-judge` agent agrees with Jev is unknown.
-- **The thresholds.** 0.6 confidence, 0.15 margin, 0.8 for "same change" and the nudge's 15 / 5 / 80 are untuned starting values. One calibrated decision is not enough to tune them.
+- **The thresholds.** 0.45 margin, 0.8 for "same change" and the nudge's 15 / 5 / 80 are untuned starting values. One calibrated decision is not enough to tune them.
 - **The cards.** The nine cards were written for this plugin and have been followed once, in the live case above. Whether they serve better than the triage catalog's own playbooks is untested.
 - **The skill text and the three agent prompts beyond one case.** One full run and one partial run show the steps work; they say nothing yet about how the proposals or the agent chooser behave across units and languages.
 
@@ -199,7 +198,7 @@ This section was last brought in line with the evidence on 2026-11-30, for versi
 
 - **The catalog.** The 14 smells and 9 entries follow the triage pipeline's smell table. The cards were written for this plugin, because the triage `catalog/` folder was not readable from where this was built. Point `[catalog] dir` at your own folder to replace them.
 - **Jev judging its own pick.** Jev chose the catalog entry and then judges a proposal built on it. The judgment is blind to source, but a preference for its own pick cannot be ruled out. The log's share of catalog verdicts, next to how often the chooser follows them, is the check.
-- **Thresholds.** 0.6 confidence, 0.15 margin, 0.8 for "same change", and the nudge's 15 / 5 / 80 are starting values.
+- **Thresholds.** 0.45 margin (which replaced 0.6 confidence and 0.15 margin on 2026-12-01), 0.8 for "same change", and the nudge's 15 / 5 / 80 are starting values.
 - **Jev context size.** 24,000 characters is the same guess as in whittle. On 2026-12-01 Jev accepted states up to 96,000 characters (see "Jev semantics"), so the limit is ours, but whether Jev uses content that far into a state is not shown.
 - **Plugin MCP tool names.** The skill pre-approves `mcp__plugin_crossroads_core__*`, the form the Claude Code documentation gives as of November 2026.
 - **`python3` is 3.11 or later** where Claude Code starts the server and the hook.

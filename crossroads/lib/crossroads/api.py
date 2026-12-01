@@ -111,7 +111,7 @@ def open_case(args: dict, env: dict | None = None) -> dict:
             except jev.DeciderError as error:
                 note = str(error) or "the Jev call failed"
             asked = announce.jev_entry(case["unit"], [c["entry"] for c in cands], name, failed=bool(note))
-        pick = tracks.decide_pick(cands, answer, catalog)
+        pick = tracks.decide_pick(cands, answer, catalog, cfg["judge"]["min_margin"])
         if pick["picked_by"] == "jev" and name == "mock":
             pick["picked_by"] = "mock"
         if note:
@@ -239,11 +239,12 @@ def choose(args: dict, env: dict | None = None) -> dict:
             "type": "decision", "ts": stamp, "case": case["id"], "file": case["file"], "unit": case["unit"],
             "lang": case["lang"], "smells": [s["id"] for s in case["smells"]],
             "catalog_entry": case["catalog"]["entry"], "catalog_picked_by": case["catalog"]["picked_by"],
+            "catalog_p": case["catalog"].get("p"), "catalog_pick_close": case["catalog"].get("close"),
             "open_action": proposals["open"]["action"], "open_technique": proposals["open"]["technique"],
             "independent": case.get("independent", True),
             "decider": verdict["decider"], "calibrated": verdict["calibrated"], "order": verdict["order"],
             "verdict": verdict["pick"], "p": verdict["p"], "confidence": verdict["confidence"],
-            "clear": verdict["clear"], "same": verdict["same"], "merged": verdict["merged"], "scores": verdict["scores"],
+            "margin": verdict.get("margin"), "clear": verdict["clear"], "same": verdict["same"], "merged": verdict["merged"], "scores": verdict["scores"],
             "pick": track, "by": by, "reason": reason,
             "followed_verdict": card.follows_verdict(track, verdict),
             "overrode_clear_verdict": card.overrides_clear_verdict(track, verdict),

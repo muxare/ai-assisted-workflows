@@ -98,9 +98,10 @@ def mock(questions: dict, scripted: dict | None = None) -> dict:
             answers[name] = {"type": "noul", "noul": 0.2}
         elif question["type"] == "choice":
             labels = list(question["criteria"])
-            rest = round(0.4 / max(1, len(labels) - 1), 3)
-            answers[name] = {"type": "choice", "choice": labels[0], "confidence": 0.6,
-                             "probabilities": {label: (0.6 if i == 0 else rest) for i, label in enumerate(labels)}}
+            rest = round(0.25 / max(1, len(labels) - 1), 3)
+            margin = 0.75 - rest if len(labels) > 1 else 0.75
+            answers[name] = {"type": "choice", "choice": labels[0], "confidence": round((0.75 + margin) / 2, 3),
+                             "probabilities": {label: (0.75 if i == 0 else rest) for i, label in enumerate(labels)}}
         else:
             answers[name] = {"type": "score", "score": 2.0, "confidence": 0.6}
     return check_answers(answers, questions)

@@ -48,7 +48,10 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(set(data["sections"]), {"confidence", "stability", "questions", "state", "legend"})
         rel = data["sections"]["confidence"]["relationships"]["choice"]
         self.assertEqual(rel["n"], 7)
-        self.assertEqual(rel["top"]["max_abs_diff"], 0.0)  # the mock's confidence is its top probability
+        # The mock follows live Jev: a choice's confidence is the mean of its top probability and its margin.
+        for row in data["sections"]["confidence"]["rows"]:
+            if row["type"] == "choice":
+                self.assertAlmostEqual(row["confidence"], (row["top"] + row["margin"]) / 2, delta=0.002)
         self.assertEqual(len(data["sections"]["stability"]["runs"]), 5)
         self.assertEqual([s["count"] for s in data["sections"]["questions"]["steps"]], [1, 2, 4, 8, 16])
         self.assertEqual(len(data["sections"]["legend"]["rows"]), 21)
