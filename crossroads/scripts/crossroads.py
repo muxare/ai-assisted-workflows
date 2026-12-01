@@ -9,6 +9,7 @@
   crossroads.py close  --case ID --outcome applied|reverted|abandoned --tests pass|fail|none [--note TEXT]
   crossroads.py log    [--last N] [--json]
   crossroads.py measure FILE
+  crossroads.py survey-facts [--json] [--no-write]   # level 0-2 facts for the project; writes .crossroads/survey/<id>/
 
 Exit code 0 when the call succeeded, 1 when it returned an error, 3 on an unsupported Python.
 """
@@ -18,7 +19,7 @@ import sys
 from pathlib import Path
 
 import _path  # noqa: F401
-from crossroads import api, measure, store
+from crossroads import api, measure, store, survey
 from crossroads.config import ConfigError, load_catalog, load_config
 
 
@@ -51,6 +52,9 @@ def main(argv: list[str] | None = None) -> int:
     log.add_argument("--last", type=int, default=5)
     log.add_argument("--json", dest="as_json", action="store_true")
     sub.add_parser("measure").add_argument("file")
+    facts = sub.add_parser("survey-facts")
+    facts.add_argument("--json", dest="as_json", action="store_true")
+    facts.add_argument("--no-write", dest="write", action="store_false")
     args = parser.parse_args(argv)
 
     try:
@@ -69,6 +73,11 @@ def main(argv: list[str] | None = None) -> int:
             text = Path(args.file).read_text(encoding="utf-8", errors="replace")
             for unit in measure.units(args.file, text):
                 print(f"{unit.start:>5}-{unit.end:<5} cognitive {unit.cognitive:>3}  nesting {unit.nesting}  {unit.name}")
+            return 0
+        if args.command == "survey-facts":
+            project = store.project_root()
+            result = survey.facts(project, load_config(project), write=args.write)
+            print(json.dumps(result, indent=1, ensure_ascii=False) if args.as_json else survey.summary(result))
             return 0
         if args.command == "log":
             result = api.decision_log({"last": args.last})

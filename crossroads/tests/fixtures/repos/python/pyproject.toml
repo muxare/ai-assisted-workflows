@@ -1,0 +1,9 @@
+[project]
+name = "shop"
+version = "0.1.0"
+
+[project.scripts]
+shop = "shop.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,7 +1,9 @@
 """Rough size measures per function, used to find a unit by name and to decide when to nudge. Pure.
 
 Python is measured from its syntax tree. Brace languages are measured from text with strings and
-comments blanked out, which is approximate. Nothing here gates a decision.
+comments blanked out, which is approximate, so the two scales are not comparable. Nothing here gates a
+decision. The survey uses the cognitive totals for hotspots (churn times complexity) only to rank files
+within one language (`graph.hotspots`), and nothing in the survey gates on that rank.
 """
 from __future__ import annotations
 

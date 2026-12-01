@@ -124,6 +124,14 @@ Every choice is appended to `.crossroads/decisions.jsonl` in the repository: the
 - which open-track techniques keep winning, which are candidates for the catalog
 - which smells outside the vocabulary keep turning up
 
+## Survey facts
+
+`python3 scripts/crossroads.py survey-facts` is the first step toward the survey mode: it collects facts and judges nothing. It lists the files git tracks in the project (or walks the folder when it is not a repository), skips the globs under `[survey] exclude`, and extracts imports for Python, TypeScript and JavaScript, C# and Go. From those it builds the component graph with its cycles and, per component, fan-in, fan-out, instability, abstractness and distance from the main sequence. It reads deployables, data stores, external services and entry points from build and deploy files, and churn and co-change from one pass over `git log`. Hotspots are churn times cognitive complexity, ranked within each language only, because Python's complexity comes from the syntax tree and the other languages' from text. It also reports, per language, how many imports resolved, so a language whose imports mostly fail to resolve can be left out of the picture.
+
+A component is the first `component_depth` folders below a source root: a C# project, a Go module, a workspace package, a Python package root, `src/`, or the repository root. When every production file under an unlabelled source root lives in one top-level folder, with nothing beside it but trivial files (`__init__.py`, `index.*`, `main.go`), components are taken one level below that folder, so a project with a single top-level package does not collapse into one component: `src/shop/domain/order.py` is `shop/domain`, and a module directly in the package, such as `lib/crossroads/facts.py`, is `crossroads/facts`. A larger `component_depth` adds levels below that. Labelled roots (a C# project, a Go module, a workspace package) are never split, because their name already stands for one unit.
+
+Every fact has an id built from its content (`L1:cycle:api+domain`, `L2:hotspot:src/orders.py`), so the same repository state gives the same ids. The facts are written to `.crossroads/survey/<survey-id>/facts-L0.json`, `facts-L1.json` and `facts-L2.json`. Pass `--no-write` to only print, and `--json` for the whole result instead of the summary. Test files count toward import resolution but are kept out of the component graph and the hotspots. Nothing leaves the machine.
+
 ## Configure
 
 Defaults are in `config.toml`. Override any key in `<repo>/.crossroads/config.toml`.
@@ -140,10 +148,10 @@ skills/smell, skills/log       the two commands
 agents/                        open-track, by-the-book, blind-judge
 hooks/hooks.json               the note after an edit, the line when Jev or an agent is asked
 catalog/                       14 smells, 9 entries, one card per entry
-lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge, announce
-                               shell: api, jev, store, config
+lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge, announce, facts, graph
+                               shell: api, jev, store, config, history, survey
 scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py
-tests/                         63 tests, no network
+tests/                         unit tests and small fixture repositories, no network
 ```
 
 ## Tests
