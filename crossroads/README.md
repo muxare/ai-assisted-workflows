@@ -150,7 +150,7 @@ hooks/hooks.json               the note after an edit, the line when Jev or an a
 catalog/                       14 smells, 9 entries, one card per entry
 lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge, announce, facts, graph
                                shell: api, jev, store, config, history, survey
-scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py
+scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py, jev_probe.py (plan item 5)
 tests/                         unit tests and small fixture repositories, no network
 ```
 
