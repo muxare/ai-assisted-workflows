@@ -117,9 +117,9 @@ You also see one line each time crossroads asks someone something. A hook prints
 
 ## The record
 
-Every choice is appended to `.crossroads/decisions.jsonl` in the repository: the smells, both techniques, the order the judge saw them in, the probabilities, who chose what and why, and the test result. Commit that file. `/crossroads:log` reads it and reports:
+Every choice is appended to `.crossroads/decisions.jsonl` in the repository: the smells, both techniques, the order the judge saw them in, the probabilities, who chose what and why, whether the choice went against a clear verdict, and the test result. When a person goes against a clear verdict, the skill asks for an optional one-line reason, because those overrides are the only outside check on the judge. Commit that file. `/crossroads:log` reads it and reports:
 
-- how often the chooser follows the verdict
+- how often the chooser follows the verdict, and how many of a person's overrides of a clear verdict carry a reason (an agent must always give one, so its overrides are left out)
 - whether the verdict favours the proposal shown first
 - which open-track techniques keep winning, which are candidates for the catalog
 - which smells outside the vocabulary keep turning up

@@ -69,7 +69,7 @@ flowchart TD
 | 6 Validate | code | Is each proposal in the form? | Missing title, steps or files, or an absolute path → rejected with the list |
 | 7 Judge | Jev `choice` + `noul` + `score` × 6 | Which proposal, or leave? Same change? Removes the cause, fits, risk? | A choice that is not an option is an error |
 | 8 Decide | code | How firm is the verdict? | Confidence ≥ 0.6 and margin ≥ 0.15 → clear, else a close call. Same ≥ 0.8 → one merged option |
-| 9 Choose | person or agent | Catalog, open, or leave as is? | An agent must give a reason. A second choice on one case is refused |
+| 9 Choose | person or agent | Catalog, open, or leave as is? | An agent must give a reason; a person who overrides a clear verdict is asked for an optional one. A second choice on one case is refused |
 | 10 Apply | Claude (the session) | Carry out the chosen steps | Only the listed files. One repair, then revert |
 | 11 Record | code | – | One line per choice, one per outcome |
 
@@ -85,12 +85,12 @@ flowchart TD
 
 **"Leave as is" is always an option.** Either track may answer that nothing should change, the judge can choose it, and the chooser can pick it. A leave is recorded with its reason like any other choice.
 
-**The verdict is advice.** The chooser sees the probabilities, the confidence, whether the verdict is clear, and three rubric scores per proposal. Then it chooses. An agent that chooses must state its reason, and the code refuses a choice without one.
+**The verdict is advice.** The chooser sees the probabilities, the confidence, whether the verdict is clear, and three rubric scores per proposal. Then it chooses. An agent that chooses must state its reason, and the code refuses a choice without one. A person may choose without a reason, but when the pick goes against a clear verdict, the skill asks for one line, offering "No reason" and "Gut feeling" beside the typed answer. Each option carries `overrides_clear_verdict`, computed by the same rule that later records `followed_verdict`, so the question is asked exactly when the log will count an override.
 
 **The chooser is a setting.** `human` asks through AskUserQuestion. `agent` lets the session decide. `handoff` stops after the card so another agent or a pipeline can call `choose`. `auto` asks a person when one can be asked. The same four calls exist as MCP tools and as a command line, so an agent outside Claude Code can run the whole decision.
 
-**The record is the eval set.** `decisions.jsonl` holds, per choice: smells, both techniques, order, probabilities, confidence, scores, who chose what and why, and the test result. From it:
-- how often the chooser follows Jev, overall and when the verdict was clear
+**The record is the eval set.** `decisions.jsonl` holds, per choice: smells, both techniques, order, probabilities, confidence, scores, who chose what and why, whether that overrode a clear verdict, and the test result. From it:
+- how often the chooser follows Jev, overall and when the verdict was clear, and how many of a person's clear-verdict overrides carry a reason (an agent must always give one, so its overrides are left out) (records written before `overrode_clear_verdict` existed derive it from `clear` and `followed_verdict`)
 - whether the verdict goes to the proposal shown first
 - which open-track techniques keep winning: candidates for the catalog
 - which `other:` smells keep turning up: candidates for the vocabulary

@@ -55,12 +55,12 @@ Show `card` exactly as returned. Do not summarise it, reorder it or add a recomm
 
 Who chooses comes from `--chooser` in the arguments, else from `chooser` in the result:
 
-- `human`: ask with AskUserQuestion. Use each option's `label` and `description` as given, in the given order.
+- `human`: ask with AskUserQuestion. Use each option's `label` and `description` as given, in the given order. If the option they pick has `overrides_clear_verdict: true`, ask once more with AskUserQuestion: say that they went against a clear verdict and ask for an optional one-line reason, with the options "No reason" and "Gut feeling" (the tool needs two). They type a reason through Other. Add no recommendation. Do not ask when the verdict was a close call or they followed it.
 - `agent`: you choose. The verdict is advice, not an order. Weigh it against the task in progress, the size of the change and what the tests cover. State your reason in one sentence.
 - `handoff`: print the card, the option ids and the `case_id`, and stop. Another agent or person calls `choose` later.
 - `auto`: `human` when AskUserQuestion is available and a person is in the session; `agent` in a headless run or when you were told to work without asking.
 
-Call `choose` with the option `id`, `by` (`human` or `agent`) and the reason. For a human, the reason is whatever they said, or empty.
+Call `choose` with the option `id`, `by` (`human` or `agent`) and the reason. For a human, the reason is whatever they said or typed, "gut feeling" for that option, or empty.
 
 ## 6. Carry it out and close
 

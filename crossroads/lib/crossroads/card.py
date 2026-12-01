@@ -19,8 +19,26 @@ def _first_sentence(text: str, limit: int = 140) -> str:
     return text if len(text) <= limit else text[:limit - 1].rstrip() + "…"
 
 
+def follows_verdict(track: str, verdict: dict) -> bool | None:
+    """Whether picking `track` follows the verdict; None when nothing was judged.
+
+    A merged verdict counts either change track as followed, since both tracks propose the same change.
+    """
+    if verdict.get("decider") == "none":
+        return None
+    return track == verdict.get("pick") or bool(verdict.get("merged") and track != "leave" and verdict.get("pick") != "leave")
+
+
+def overrides_clear_verdict(track: str, verdict: dict) -> bool:
+    """True when the verdict was clear and picking `track` goes against it."""
+    return bool(verdict.get("clear")) and follows_verdict(track, verdict) is False
+
+
 def options(case: dict, proposals: dict, verdict: dict) -> list[dict]:
-    """The choices, in a fixed order: catalog, open, leave. A merged pair becomes one option."""
+    """The choices, in a fixed order: catalog, open, leave. A merged pair becomes one option.
+
+    Each option says whether picking it would go against a clear verdict, so the chooser can be asked why.
+    """
     live = [t for t in ("catalog", "open") if proposals.get(t) and proposals[t]["action"] == "refactor"]
     p = verdict.get("p", {})
     shows_p = verdict.get("calibrated")
@@ -48,6 +66,8 @@ def options(case: dict, proposals: dict, verdict: dict) -> list[dict]:
                         "description": _first_sentence(proposals[track]["summary"]) + tail(track, p.get(track))})
     out.append({"id": "leave", "track": "leave", "label": "Leave as is",
                 "description": "Change nothing and record why." + tail("leave", p.get("leave"))})
+    for option in out:
+        option["overrides_clear_verdict"] = overrides_clear_verdict(option["track"], verdict)
     return out
 
 
