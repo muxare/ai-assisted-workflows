@@ -30,3 +30,16 @@ skip = ["test_*.py", "*_test.py", "conftest.py", "*.test.ts", "*.spec.ts", "*.te
 
 [catalog]
 dir = ""             # empty: the bundled catalog. Otherwise a folder with catalog.toml and cards/, relative to the project
+
+[survey]
+# survey-facts: walk the files git tracks (or the folder, when it is not a repository), skipping these globs.
+# A glob without a slash matches any path segment or the file name; one with a slash matches the whole path.
+exclude = ["node_modules", "bin", "obj", "dist", "build", "out", "vendor", "generated", ".git", ".crossroads",
+           "__pycache__", ".venv", "venv", "migrations", "Migrations", "*.min.js", "*.g.cs", "*.Designer.cs",
+           "*.pb.go", "*_pb2.py", "*_pb2_grpc.py", "*.d.ts", "tests/fixtures/*"]
+component_depth = 1     # how many folder levels below a source root name a component
+since_days = 365        # git history window for churn and co-change
+min_shared = 3          # co-change pairs need at least this many shared commits
+max_files_per_commit = 30   # larger commits (renames, formatting) are left out of co-change
+top_hotspots = 10       # per language
+max_file_bytes = 1000000    # larger files are skipped as generated or data

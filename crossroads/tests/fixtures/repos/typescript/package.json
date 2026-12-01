@@ -1,0 +1,7 @@
+{
+  "name": "web",
+  "main": "src/index.ts",
+  "workspaces": ["packages/*"],
+  "scripts": {"start": "node dist/index.js"},
+  "dependencies": {"express": "^4.19.0"}
+}

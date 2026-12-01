@@ -1,0 +1,12 @@
+{
+  // comments and trailing commas are allowed here
+  "compilerOptions": {
+    "baseUrl": ".",
+    /* aliases */
+    "paths": {
+      "@/*": ["src/*"],
+      "@shared": ["packages/shared/src/index.ts"],
+    },
+  },
+  "include": ["src/**/*", "packages/*/src/**/*"],
+}
