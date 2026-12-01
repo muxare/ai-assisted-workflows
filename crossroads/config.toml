@@ -10,15 +10,15 @@ min_quote_chars = 6
 other_weight = 2
 
 [judge]
-min_confidence = 0.6    # below this the verdict is reported as a close call
-min_margin = 0.15       # top probability minus runner-up
-same_threshold = 0.8    # "both proposals are the same change" -> one merged option
+min_confidence = 0.6    # the pick's `confidence`, which Jev computes as (top + margin) / 2; below this the verdict is a close call
+min_margin = 0.15       # top minus runner-up of the pick's probabilities; implied by min_confidence >= 0.575, so it does not bind today
+same_threshold = 0.8    # the `same` noul: "both proposals are the same change" -> one merged option
 
 [jev]
 model = "jev-latest"
 timeout_s = 15
 retries = 2
-max_state_chars = 24000   # guess: TypeSafe documents no limit; longer code is cut in the middle
+max_state_chars = 24000   # our limit, not Jev's: it accepted 96,000 on 2026-12-01; longer code is cut in the middle
 
 [nudge]
 mode = "context"     # context: a note to Claude after an edit to a hot unit | off
