@@ -113,6 +113,50 @@ cd ~/source/repos/relai-board && claude
 #   /crossroads:smell src/api/github.ts:GitHubAPI
 ```
 
+## Results of the first round, and a correction, 2026-12-02
+
+The first round produced six new decisions, for nine in all: five in relai-board (`startPush`, `handleAddFromMarkdown`, `parseWorkflowDispatchInputs`, `RepoSelector`, and `fetchAll`, the GitHubAPI run), two in FlowTeam (`chat_loop`) and two in HollowWard (`run`). Seven are calibrated, and they cover TypeScript, Python and Go. Every case was opened under plugin 0.2.0, which the case files in `.crossroads/cases/` record. The version sits there, not in the decision log line.
+
+None of the three pairs can be read yet. `RepoSelector` was only run with the key. In FlowTeam and HollowWard, the keyless run was applied and committed (FlowTeam `76733d8` and HollowWard `13f363f`) a minute or two before the run with the key opened its case. So the run with the key judged code that had already been refactored, and its open proposal was a follow-up on the new code. The instruction above to stop the skill before it applies the brief depended on catching it in time, and that does not work in practice. Each pair now needs one more run, on the commit the other half judged, in a separate worktree so the working branch is left alone.
+
+### Repair runs
+
+Each repair run happens in a worktree checked out at the commit just before that unit's refactoring. Its log line is then appended to the repository's own log. Close every repair case as `abandoned` with tests `none`. The easiest way is to say so up front, in the same message as the command: "Record the choice, then close the case as abandoned with tests none. Do not edit any file."
+
+| Pair | Repo | Missing half | Worktree commit |
+|---|---|---|---|
+| A | relai-board | keyless | `ca72067` (before `0eb3687`) |
+| B | FlowTeam | with key | `de3cfae` (before `76733d8`) |
+| C | HollowWard | with key | `3ad741e` (before `13f363f`) |
+
+```sh
+# A. relai-board, RepoSelector, keyless
+cd ~/source/repos/relai-board && git worktree add ../relai-board-pair ca72067
+cd ~/source/repos/relai-board-pair && env -u TYPESAFE_API_KEY claude
+#   /crossroads:smell src/components/RepoSelector.tsx:RepoSelector
+#   -> choose, close abandoned with tests none, no edits
+
+# B. FlowTeam, chat_loop, with key
+cd ~/source/repos/FlowTeam && git worktree add ../FlowTeam-pair de3cfae
+cd ~/source/repos/FlowTeam-pair && claude
+#   /crossroads:smell agent/src/cli.py:chat_loop
+
+# C. HollowWard, run, with key
+cd ~/source/repos/HollowWard && git worktree add ../HollowWard-pair 3ad741e
+cd ~/source/repos/HollowWard-pair && claude
+#   /crossroads:smell cmd/balance/main.go:run
+```
+
+After each run, copy the two new lines (the decision and its outcome) into the main log, and remove the worktree:
+
+```sh
+r=relai-board   # or FlowTeam, HollowWard
+tail -n 2 ~/source/repos/$r-pair/.crossroads/decisions.jsonl >> ~/source/repos/$r/.crossroads/decisions.jsonl
+git -C ~/source/repos/$r worktree remove --force ../$r-pair
+```
+
+Check the two lines before copying them: the unit should be right and the outcome `abandoned`. `--force` is needed because the worktree holds the run's untracked `.crossroads` files. That brings the log to twelve decisions, nine calibrated, with three readable pairs, which meets item 6's target.
+
 ## Checking progress
 
 After each run, in a session in that repository:
