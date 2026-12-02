@@ -6,7 +6,7 @@ Written on 2026-12-02 for item 6 in `crossroads-plan.md`. The goal is at least t
 
 The log in relai-board holds three decisions, all calibrated and all TypeScript: `startPush`, `handleAddFromMarkdown` and `parseWorkflowDispatchInputs`. The third is only on the branch `refactor/parse-workflow-inputs` (relai-board PR #38, still open on 2026-12-02), so `master` has two. Merge PR #38 before you start, so every new run appends to the same log.
 
-`parseWorkflowDispatchInputs` was refactored after its run, so a keyless run on it now would judge different code. It has been dropped as a pair, and `RepoSelector` and two Python units take its place.
+`parseWorkflowDispatchInputs` was refactored after its run, so a keyless run on it now would judge different code. It has been dropped as a pair, and `RepoSelector`, a Python unit and a Go unit take its place.
 
 ## What this plan gets you
 
@@ -14,12 +14,12 @@ The log in relai-board holds three decisions, all calibrated and all TypeScript:
 |---|---|---|---|---|---|
 | A | relai-board | `src/components/RepoSelector.tsx:RepoSelector` | pair | 2 | 1 |
 | B | FlowTeam | `agent/src/cli.py:chat_loop` | pair | 2 | 1 |
-| C | SwedPaper | `swedpaper/reports/reconciliation.py:reconciliation_pack` | pair | 2 | 1 |
+| C | HollowWard | `cmd/balance/main.go:run` | pair | 2 | 1 |
 | D | relai-board | `src/api/github.ts:GitHubAPI` | with key | 1 | 1 |
 
-That adds seven decisions to the three already logged: ten in all, seven calibrated, TypeScript and Python, and three pairs. Spares, if a run ends in `nothing_grounded` or you want more: `Dashboard` (`src/components/Dashboard.tsx`) and `Workflows` (`src/components/Workflows.tsx`) in relai-board, and `simulate` (`swedpaper/synthetic/generator.py`) and `cost_reels` (`swedpaper/engine/costing.py`) in SwedPaper. All run with the key.
+That adds seven decisions to the three already logged: ten in all, seven calibrated, in TypeScript, Python and Go, and three pairs. The Go pair also gives `options-parameter` from item 10 the Go run its threshold is waiting on. Spares, if a run ends in `nothing_grounded` or you want more: `Dashboard` (`src/components/Dashboard.tsx`) and `Workflows` (`src/components/Workflows.tsx`) in relai-board, and `(*autoplay).step` (`game/autoplay.go`) and `NewCity` (`game/model/city.go`) in HollowWard. All run with the key.
 
-Note that FlowTeam and SwedPaper each get their own `.crossroads/decisions.jsonl`. The item 6 note has to read all three logs together.
+Note that FlowTeam and HollowWard each get their own `.crossroads/decisions.jsonl`. The item 6 note has to read all three logs together.
 
 ## Before the first run
 
@@ -39,7 +39,7 @@ Run on a branch of its own in each repository, so the log and any applied refact
 git switch <main-branch> && git pull --ff-only && git switch -c chore/crossroads-item6-runs
 ```
 
-The main branch is `master` in relai-board and FlowTeam and `main` in SwedPaper. FlowTeam has uncommitted changes (`.claude/settings.json`, `README.md`, a Prisma migration) and is three commits ahead of `origin/master`. Commit or stash those first.
+The main branch is `master` in relai-board and FlowTeam and `main` in HollowWard. HollowWard is on the branch `ui` with untracked files (`Claude outputs/`, `UI_BUILD_PROMPT.md`), so switch from there with care. FlowTeam has uncommitted changes (`.claude/settings.json`, `README.md`, a Prisma migration) and is three commits ahead of `origin/master`. Commit or stash those first.
 
 ## How to run a pair
 
@@ -97,13 +97,13 @@ cd ~/source/repos/FlowTeam && claude
 #   /crossroads:smell agent/src/cli.py:chat_loop
 ```
 
-**C. SwedPaper, reconciliation_pack (pair, Python).**
+**C. HollowWard, run (pair, Go).**
 
 ```sh
-cd ~/source/repos/SwedPaper && env -u TYPESAFE_API_KEY claude
-#   /crossroads:smell swedpaper/reports/reconciliation.py:reconciliation_pack
-cd ~/source/repos/SwedPaper && claude
-#   /crossroads:smell swedpaper/reports/reconciliation.py:reconciliation_pack
+cd ~/source/repos/HollowWard && env -u TYPESAFE_API_KEY claude
+#   /crossroads:smell cmd/balance/main.go:run
+cd ~/source/repos/HollowWard && claude
+#   /crossroads:smell cmd/balance/main.go:run
 ```
 
 **D. relai-board, GitHubAPI (with key only).**
@@ -124,7 +124,7 @@ After each run, in a session in that repository:
 Or, across all three repositories at once:
 
 ```sh
-for r in relai-board FlowTeam SwedPaper; do
+for r in relai-board FlowTeam HollowWard; do
   f=~/source/repos/$r/.crossroads/decisions.jsonl
   [ -f "$f" ] && python3 - "$r" "$f" <<'EOF'
 import json, sys
