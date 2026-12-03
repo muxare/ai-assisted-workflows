@@ -4,7 +4,7 @@ This is the reading pass for plan item 10 in `crossroads-plan.md`, done on 2026-
 
 The full output per language, with a draft card for every candidate, the sources and section links, the rules that were rejected and why, and the link checks, is in `style-catalog/python.md`, `style-catalog/typescript.md`, `style-catalog/csharp.md` and `style-catalog/go.md`. This document combines them, says where the passes found the same thing, and proposes the shape the catalog change should take.
 
-Nothing here is in the live catalog. Item 10 holds that until item 6 has its ten decisions and its note.
+Item 10 held everything here out of the live catalog until item 6 had its ten decisions and its note. The note was written on 2026-12-02, and the first TypeScript batch and the fixes to existing entries landed on 2026-12-03, as recorded under "Landed, 2026-12-03" below. Everything not named there is still a draft.
 
 ## What the passes found
 
@@ -82,6 +82,16 @@ Four decisions were taken on 2026-12-02, and item 10 in `crossroads-plan.md` rec
 **Fixes to existing entries wait with the new entries.** They land together with the code change once item 6 has its note.
 
 **TypeScript lands first, starting with `owned-listeners`.** The first TypeScript batch is `owned-listeners`, then the neutral entries that have TypeScript steps (`owned-state`, `typed-failures`, `options-parameter`, `focused-try`), then `constructor-local-state`.
+
+## Landed, 2026-12-03
+
+The first TypeScript batch landed in the live catalog on 2026-12-03, in the order decided on 2026-12-02: `owned-listeners` with the smell `listener_without_teardown` (weight 3), then the neutral entries with TypeScript steps, `owned-state` with `module_state` (weight 3), `typed-failures` with `failure_matched_by_text` (weight 3), `options-parameter` with `positional_knobs` (weight 2) and `focused-try` with `wide_try` (weight 2), and last `constructor-local-state` with `constructor_only_state` (weight 2). Every one of the six entries has the kind `idiom`. Cues, weights, titles and summaries are the drafts' own, and the cards are the draft cards as written, with the decisions in their merge notes applied: TypeScript stays in `owned-state`, the `typed-failures` cue excludes the single translating adapter, and `options-parameter` fires at three knobs, still provisionally.
+
+Both the six smells and the six entries carry `languages = ["typescript"]` and nothing else, including the four neutral entries whose cards have steps for Python, Go or C#. Those languages land in later batches, and offering the neutral entries to them now would mix two catalogs per language in the decision data. Their steps stay in the live cards, so the cards need no rewrite when the languages are added, and a comment under each neutral card's title says that the card is currently offered for TypeScript only and that the other lines are kept on purpose. JavaScript units are scoped as TypeScript by item 10's code change, which is what lets `owned-listeners` and `focused-try` apply to them unchanged. For `options-parameter`, step 2 of the live card names a JSDoc `@typedef` with optional properties as the JavaScript form of the interface, which settles the mismatch described above.
+
+Four of the fixes to existing entries landed the same day. The `unstructured_concurrency` cue now names a `go` statement whose goroutine nothing waits for or cancels, and limits `.Wait()` to a wait on a task, so that Go's `WaitGroup.Wait()` and `errgroup.Group.Wait()` no longer match it. The `structured-concurrency` card names `errgroup.WithContext`, or a `sync.WaitGroup` with a `context.Context` passed down, in step 2, says in step 4 that Go's `Wait()` is the fix rather than a blocking wait to remove, and its trap about lost errors now covers a bare `go` statement. The `collection-pipeline` card's step 3 tells Go to use a `slices` or `maps` helper where one does the whole job and otherwise to extract the loop into a named function; its first done-when line was loosened for Go to match, since that named function still holds an accumulator. The `ports-and-adapters` card's step 1 says that in Go the port is a small unexported interface in the consumer's package. The `railway-workflow` card has a TypeScript trap: the Google TypeScript guide prefers throwing to returning error objects, so a proposal keeps the result type inside the workflow and says that it departs from that guide.
+
+Two related changes did not land with this batch. The C# change to `unstructured_concurrency`, which adds `csharp-static-factory` and `accessor-to-method` to its `points_to`, waits for the C# batch, because neither entry exists yet. Taking `interleaved_error_checks` and `manual_collection_loop` away from Go is part of the code change through the new `languages` field on smells, not of this batch. If `manual_collection_loop` is not offered for Go, the new Go step in `collection-pipeline` is reachable by no smell for now; it was landed anyway, as decided, so that the card is right for Go if that changes.
 
 ## Still open
 

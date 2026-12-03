@@ -5,7 +5,7 @@ from .config import OTHER_RE, Catalog
 
 LANG_BY_EXT = {
     ".py": "python", ".ts": "typescript", ".tsx": "typescript", ".js": "javascript", ".jsx": "javascript",
-    ".mjs": "javascript", ".cs": "csharp", ".java": "java", ".go": "go", ".rs": "rust", ".kt": "kotlin",
+    ".mjs": "javascript", ".cjs": "javascript", ".cs": "csharp", ".java": "java", ".go": "go", ".rs": "rust", ".kt": "kotlin",
     ".swift": "swift", ".c": "c", ".h": "c", ".cpp": "cpp", ".php": "php", ".rb": "ruby",
 }
 
@@ -36,8 +36,18 @@ def find_quote(quote: str, lines: list[str], start: int, end: int) -> int | None
     return None
 
 
-def ground(observed: list, lines: list[str], start: int, end: int, catalog: Catalog, limits: dict) -> tuple[list[dict], list[dict]]:
-    """Split observed smells into grounded (quote found in the unit) and dropped (with the reason)."""
+def other_id(smell_id: str) -> str:
+    """The other: form of a catalog smell id, which is snake_case."""
+    return "other:" + smell_id.replace("_", "-")
+
+
+def ground(observed: list, lines: list[str], start: int, end: int, catalog: Catalog, limits: dict,
+           lang: str) -> tuple[list[dict], list[dict]]:
+    """Split observed smells into grounded (quote found in the unit) and dropped (with the reason).
+
+    A catalog smell not offered for `lang` is kept, but as other:<kebab-id>: it reaches the open track only,
+    and `outside_languages` names the catalog id it came from.
+    """
     grounded: list[dict] = []
     dropped: list[dict] = []
     seen: set[str] = set()
@@ -52,6 +62,10 @@ def ground(observed: list, lines: list[str], start: int, end: int, catalog: Cata
         if not known and not OTHER_RE.match(smell_id):
             dropped.append({"id": smell_id, "reason": "not in the vocabulary; use a listed id or other:<kebab-name>"})
             continue
+        outside = None
+        if known and not known.offered(lang):
+            outside, smell_id = known, other_id(smell_id)
+            known = None
         if smell_id in seen:
             dropped.append({"id": smell_id, "reason": "reported twice; the first one is kept"})
             continue
@@ -67,14 +81,21 @@ def ground(observed: list, lines: list[str], start: int, end: int, catalog: Cata
             dropped.append({"id": smell_id, "reason": f"more than {limits['max_smells']} smells; later ones are dropped"})
             continue
         seen.add(smell_id)
+        if known:
+            cue = known.cue
+        elif outside:
+            cue = f"{outside.cue} (a catalog smell not offered for {lang}; outside the catalog here)"
+        else:
+            cue = "outside the catalog vocabulary; named by the observer"
         grounded.append({
             "id": smell_id,
-            "cue": known.cue if known else "outside the catalog vocabulary; named by the observer",
+            "cue": cue,
             "weight": known.weight if known else limits["other_weight"],
             "in_catalog": bool(known),
             "line": line,
             "quote": first[:200],
             "note": note,
+            **({"outside_languages": outside.id} if outside else {}),
         })
     grounded.sort(key=lambda smell: -smell["weight"])
     return grounded, dropped

@@ -147,7 +147,7 @@ The catalog is data: `catalog/catalog.toml` holds the smell vocabulary and the e
 skills/smell, skills/log       the two commands
 agents/                        open-track, by-the-book, blind-judge
 hooks/hooks.json               the note after an edit, the line when Jev or an agent is asked
-catalog/                       14 smells, 9 entries, one card per entry
+catalog/                       20 smells, 15 entries, one card per entry
 lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge, announce, facts, graph
                                shell: api, jev, store, config, history, survey
 scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py, jev_probe.py (plan item 5)

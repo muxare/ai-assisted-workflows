@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from collections import Counter
 
+from .config import UNVERSIONED
+
 
 def _rate(hits: int, total: int) -> dict:
     return {"n": total, "hits": hits, "rate": round(hits / total, 2) if total else None}
@@ -30,6 +32,9 @@ def summarize(records: list[dict]) -> dict:
         for smell in d.get("smells", []):
             if smell.startswith("other:"):
                 gaps[smell] += 1
+    by_version: dict = {}
+    for d in decisions:  # records written before 2026-12-03 have no catalog_version
+        by_version.setdefault(d.get("catalog_version") or UNVERSIONED, Counter())[d.get("pick")] += 1
     tests: dict = {}
     for d in decisions:
         outcome = outcomes.get(d.get("case"))
@@ -50,6 +55,7 @@ def summarize(records: list[dict]) -> dict:
         "open_track_wins_by_technique": dict(open_wins.most_common()),
         "smells_outside_catalog": dict(gaps.most_common()),
         "outcomes_by_pick": {track: dict(counter) for track, counter in tests.items()},
+        "picks_by_catalog_version": {version: dict(counter) for version, counter in sorted(by_version.items())},
     }
 
 
@@ -78,4 +84,6 @@ def render(summary: dict) -> str:
     ]
     for track, counts in summary["outcomes_by_pick"].items():
         lines.append(f"Outcomes after {track}: {pairs(counts)}")
+    for version, counts in summary.get("picks_by_catalog_version", {}).items():
+        lines.append(f"Picked with catalog {version}: {pairs(counts)}")
     return "\n".join(lines)

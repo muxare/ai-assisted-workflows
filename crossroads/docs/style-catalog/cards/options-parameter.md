@@ -1,6 +1,6 @@
 # Draft card: `options-parameter`
 
-Merged on 2026-12-02 for plan item 10 from the TypeScript draft `options-object` (`style-catalog/typescript.md`, section 1.3) and the Go draft `go-option-struct` (`style-catalog/go.md`, candidate A). Nothing here is in the live catalog.
+Merged on 2026-12-02 for plan item 10 from the TypeScript draft `options-object` (`style-catalog/typescript.md`, section 1.3) and the Go draft `go-option-struct` (`style-catalog/go.md`, candidate A). The card landed in the live catalog on 2026-12-03, in the first TypeScript batch of item 10: the live card is `catalog/cards/options-parameter.md`, and that file, not this draft, is now the one to change. The smell and the entry were landed with `languages = ["typescript"]` only, so the Go steps stay in the live card but are not offered until their languages' batches land; a comment under the card's title says so. One wording differs from the draft below: the live step 2 gives JavaScript its own sentence, naming a JSDoc `@typedef` with optional properties in place of the interface, rather than the draft's parenthesis, and step 3 names JavaScript beside TypeScript, because JavaScript units are scoped as TypeScript by item 10's code change.
 
 ## Header
 

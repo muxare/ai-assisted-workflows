@@ -25,7 +25,8 @@ def _vocabulary() -> str:
         smells = api.vocabulary(load_catalog(load_config(project), project))
     except (ConfigError, OSError) as error:
         return f"(the catalog could not be loaded: {error})"
-    return "\n".join(f"- {s['id']}: {s['cue']}" for s in smells)
+    return "\n".join(f"- {s['id']}" + (f" ({', '.join(s['languages'])} only)" if "languages" in s else "") + f": {s['cue']}"
+                     for s in smells)
 
 
 def tools() -> list[dict]:
@@ -37,7 +38,8 @@ def tools() -> list[dict]:
                 "It checks each quote against the file, picks the catalog entry for the catalog track, and returns one brief "
                 "per track. A smell whose quote is not in the unit is dropped.\n\n"
                 "Smell ids (closed vocabulary):\n" + _vocabulary() + "\n"
-                "- other:<kebab-name>: a smell outside this list, for example other:feature-envy. It reaches the open track only."
+                "- other:<kebab-name>: a smell outside this list, for example other:feature-envy. It reaches the open track only, "
+                "as does a smell marked for other languages than the unit's."
             ),
             "inputSchema": {
                 "type": "object",

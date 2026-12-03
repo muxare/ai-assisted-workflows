@@ -31,9 +31,8 @@ def candidates(smells: list[dict], catalog: Catalog, lang: str) -> list[dict]:
     via: dict[str, list[str]] = {}
     for smell in smells:
         known = catalog.smells.get(smell["id"])
-        for entry_id in known.points_to if known else ():
-            entry = catalog.entries[entry_id]
-            if entry.languages and lang not in entry.languages:
+        for entry_id in known.points_to if known and known.offered(lang) else ():
+            if not catalog.entries[entry_id].offered(lang):
                 continue
             weight[entry_id] = weight.get(entry_id, 0) + known.weight
             via.setdefault(entry_id, []).append(smell["id"])
