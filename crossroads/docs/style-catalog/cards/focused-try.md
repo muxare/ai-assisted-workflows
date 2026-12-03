@@ -1,6 +1,6 @@
 # Draft card: `focused-try`
 
-Merged on 2026-12-02 for plan item 10 from the TypeScript draft `focused-try` (`style-catalog/typescript.md`, section 1.2) and the Python draft (`style-catalog/python.md`, section 6). Nothing here is in the live catalog.
+Merged on 2026-12-02 for plan item 10 from the TypeScript draft `focused-try` (`style-catalog/typescript.md`, section 1.2) and the Python draft (`style-catalog/python.md`, section 6). The card landed in the live catalog on 2026-12-03, in the first TypeScript batch of item 10: the live card is `catalog/cards/focused-try.md`, and that file, not this draft, is now the one to change. The smell and the entry were landed with `languages = ["typescript"]` only, so the Python steps stay in the live card but are not offered until their languages' batches land; a comment under the card's title says so.
 
 ## Header
 

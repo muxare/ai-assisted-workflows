@@ -66,7 +66,8 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "vocab":
             project = store.project_root()
             for smell in api.vocabulary(load_catalog(load_config(project), project)):
-                print(f"{smell['id']}: {smell['cue']}")
+                scope = f" ({', '.join(smell['languages'])} only)" if "languages" in smell else ""
+                print(f"{smell['id']}{scope}: {smell['cue']}")
             print("other:<kebab-name>: a smell outside this list; it reaches the open track only")
             return 0
         if args.command == "measure":

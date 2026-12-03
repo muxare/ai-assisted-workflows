@@ -60,9 +60,9 @@ flowchart TD
 
 | Step | Actor | Question | Gate |
 |---|---|---|---|
-| 1 Observe | Claude (the session) | Which smells are in this unit? Closed vocabulary of 14 ids, or `other:<name>` | At most four; one exact line each |
-| 2 Ground | code | Is the quoted line in the unit? | Not found → smell dropped. None left → hand back |
-| 3 Map | code | Which entries do the smells point to? | `other:` smells and the three size smells point to none |
+| 1 Observe | Claude (the session) | Which smells are in this unit? Closed vocabulary from `catalog.toml`, or `other:<name>` | At most four; one exact line each |
+| 2 Ground | code | Is the quoted line in the unit? Is the smell offered for the unit's language? | Not found → smell dropped. None left → hand back. Not offered → kept as `other:<id>` |
+| 3 Map | code | Which entries do the smells point to? | `other:` smells and the three size smells point to none; an entry not offered for the unit's language is skipped |
 | 4 Pick entry | Jev `choice` | Which entry would make this unit easier to read and change, or none? | An answer outside the candidates is discarded. No Jev → heaviest mapping |
 | 5a By the book | Claude (subagent, read-only) | What does this card do to this unit? | May answer "leave" when the card's "Fits when" fails |
 | 5b Open | Claude (subagent, read-only) | What would you do, from everything you know? | May answer "leave" |
@@ -77,6 +77,12 @@ flowchart TD
 
 **The open track is where Claude's knowledge enters.** The catalog track cannot leave its card. The open track has no card. Its agent is told to find the cause behind the smells and to draw on named refactorings, language idioms, domain modelling, deleting code and leaving code alone. Smells outside the vocabulary reach this track only, so the tool now has an answer for them.
 
+**Smells and entries are scoped by language.** Since 2026-12-03 a smell can carry the same `languages` list that entries already had, and in both places an empty or missing list means every language. The list is an allow-list rather than an exclusion list, so that smells and entries are scoped by one rule that reads the same way everywhere; the cost is that a smell kept away from one language has to name the others, and a language the list does not name, such as Java or Rust, loses that smell too. The first use is Go: `interleaved_error_checks` and `manual_collection_loop` list Python, TypeScript and C# only, because in Go a run of `if err != nil` checks and a loop that appends are the shapes the Go guides prescribe, and the cards they point to would steer a Go unit away from its own idiom (see "Existing entries that fit some languages badly" in `crossroads-style-catalog.md`).
+
+A catalog smell that an observer reports for a language it does not list is not dropped, because the observer did see something real and the open track can still judge whether it matters there. Grounding keeps it as `other:<id in kebab case>`, for example `other:interleaved-error-checks`, with the weight of an out-of-catalog smell, `in_catalog` false and an `outside_languages` field naming the catalog id it came from, so it reaches the open track only and points at no entry. Rewriting the id, rather than keeping the catalog id with a flag, means every later step, from the candidate mapping to the log's count of smells outside the catalog, already treats it correctly without knowing about languages. The vocabulary in the `open_case` tool description is the same for every unit, because it is built once when the server lists its tools, so it marks a scoped smell with its languages instead of leaving it out; the vocabulary returned with a malformed `open_case` call does know the file and lists only the smells offered for its language.
+
+The unit's language label comes from its file extension in `ground.py`, and JavaScript files (`.js`, `.jsx`, `.mjs` and `.cjs`) keep the label `javascript` on the case. For catalog scoping alone, `config.catalog_language` reads `javascript` as `typescript`, because the TypeScript entries apply to JavaScript unchanged or nearly so, and listing both names on every entry would make it easy to forget one. That table is the only place the alias lives, and the catalog loader refuses a `languages` list that names `javascript`, since such an entry could never match.
+
 **Both proposals use one form.** Jev's pick alone is a label, "decision-table", while a free proposal is a paragraph with a sketch. A judge would favour the detailed one. So a second agent turns the picked entry into a proposal in the same form as the open one: title, technique, summary, steps, sketch, files, behavior change, risk, what it leaves.
 
 **The tracks do not see each other.** Each proposal is written by a subagent with its own context. The open brief does not name the picked entry or its card. A test asserts that.
@@ -89,11 +95,14 @@ flowchart TD
 
 **The chooser is a setting.** `human` asks through AskUserQuestion. `agent` lets the session decide. `handoff` stops after the card so another agent or a pipeline can call `choose`. `auto` asks a person when one can be asked. The same four calls exist as MCP tools and as a command line, so an agent outside Claude Code can run the whole decision.
 
-**The record is the eval set.** `decisions.jsonl` holds, per choice: smells, both techniques, order, probabilities, confidence, scores, who chose what and why, whether that overrode a clear verdict, and the test result. From it:
+**The record is the eval set.** `decisions.jsonl` holds, per choice: the catalog version, smells, both techniques, order, probabilities, confidence, scores, who chose what and why, whether that overrode a clear verdict, and the test result. From it:
 - how often the chooser follows Jev, overall and when the verdict was clear, and how many of a person's clear-verdict overrides carry a reason (an agent must always give one, so its overrides are left out) (records written before `overrode_clear_verdict` existed derive it from `clear` and `followed_verdict`)
 - whether the verdict goes to the proposal shown first
 - which open-track techniques keep winning: candidates for the catalog
 - which `other:` smells keep turning up: candidates for the vocabulary
+- how the picks split by catalog version
+
+**The log names the catalog it was decided under.** From 2026-12-03, `catalog.toml` has a top-level `version`, written as the date of the change and a counter for that day (`2026-12-03.1`), and every case and decision record carries it as `catalog_version`. The plan adds language idioms to the catalog while decisions are still being collected to tune the thresholds, and without the version a statistic would mix decisions made against different vocabularies and entry lists with no way to separate them. A date reads at a glance and sorts in order, which a bare counter does not, and the day counter covers a second change on the same day. Records written before the field existed, and decisions made against a catalog without a version, are counted under `unversioned`, so older logs read as before.
 
 **Active work gets a note, not an interruption.** After an edit, a hook measures the function that was touched. Python comes from the syntax tree; brace languages from text with strings and comments blanked. Above the thresholds it adds one line to Claude's context: finish the step, then offer the skill. Once per function, three per session, never in a subagent, never blocking.
 
@@ -147,12 +156,12 @@ agents/by-the-book.md            one card, read-only
 agents/blind-judge.md            stands in for Jev
 hooks/hooks.json                 PostToolUse on Edit, Write, MultiEdit (the note);
                                  PreToolUse on Agent and PostToolUse on the core tools (the line)
-catalog/catalog.toml             14 smells, 9 entries
+catalog/catalog.toml             the versioned smells and entries, scoped by language
 catalog/cards/*.md               fits when, steps, traps, done when
 lib/crossroads/                  pure: ground, tracks, judge, card, stats, measure, nudge, announce
                                  shell: api, jev, store, config
 scripts/                         mcp_server.py, crossroads.py, nudge.py, announce.py
-tests/                           63 tests, no network
+tests/                           123 tests, no network
 ```
 
 Every step is a pure function between two shell calls, as in the other tools: `packet()` → decider → `decide()`.
@@ -175,7 +184,7 @@ This section was last brought in line with the evidence on 2026-11-30, for versi
 
 **Verified**
 
-- 63 tests, no network, one of them skipped when `typesafe-sdk` is not installed: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook scripts as subprocesses, and the MCP server as a subprocess.
+- 123 tests, no network, one of them skipped when `typesafe-sdk` is not installed: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook scripts as subprocesses, and the MCP server as a subprocess.
 - The Jev adapter and `typesafe-sdk` 0.7.6 send the same request body to a local System One endpoint. Retries on 503, a hard stop on 401, and a missing or mistyped answer are tested.
 - The MCP server completes a handshake, tool listing and tool calls with the official `mcp` Python client 2.3.0.
 - `claude plugin validate --strict` passed on Claude Code 2.1.332 for version 0.1.0. A marketplace install of 0.1.0 loaded 2 skills, 3 agents, 1 hook and 1 MCP server, at about 400 tokens always-on. Version 0.1.1, which adds two hook entries, passed `--strict` again on 2026-11-30, with only an ICON_MISSING warning.
@@ -196,7 +205,7 @@ This section was last brought in line with the evidence on 2026-11-30, for versi
 
 ## Assumptions to check
 
-- **The catalog.** The 14 smells and 9 entries follow the triage pipeline's smell table. The cards were written for this plugin, because the triage `catalog/` folder was not readable from where this was built. Point `[catalog] dir` at your own folder to replace them.
+- **The catalog.** The first 14 smells and 9 entries follow the triage pipeline's smell table; the six TypeScript idiom entries and their smells added on 2026-12-03 come from the language style guides (see `crossroads-style-catalog.md`). The cards were written for this plugin, because the triage `catalog/` folder was not readable from where this was built. Point `[catalog] dir` at your own folder to replace them.
 - **Jev judging its own pick.** Jev chose the catalog entry and then judges a proposal built on it. The judgment is blind to source, but a preference for its own pick cannot be ruled out. The log's share of catalog verdicts, next to how often the chooser follows them, is the check.
 - **Thresholds.** 0.45 margin (which replaced 0.6 confidence and 0.15 margin on 2026-12-01), 0.8 for "same change", and the nudge's 15 / 5 / 80 are starting values.
 - **Jev context size.** 24,000 characters is the same guess as in whittle. On 2026-12-01 Jev accepted states up to 96,000 characters (see "Jev semantics"), so the limit is ours, but whether Jev uses content that far into a state is not shown.

@@ -1,6 +1,6 @@
 # Draft card: `owned-state`
 
-Drafted on 2026-12-02 for plan item 10, merged from the Python candidate `module_mutable_state` (`../python.md`, section 3) and the Go candidate `package_state` (`../go.md`, candidate C). The TypeScript and C# steps are new and were checked against those languages' guides on the same day. Nothing here is in the live catalog.
+Drafted on 2026-12-02 for plan item 10, merged from the Python candidate `module_mutable_state` (`../python.md`, section 3) and the Go candidate `package_state` (`../go.md`, candidate C). The TypeScript and C# steps are new and were checked against those languages' guides on the same day. The card landed in the live catalog on 2026-12-03, in the first TypeScript batch of item 10: the live card is `catalog/cards/owned-state.md`, and that file, not this draft, is now the one to change. The smell and the entry were landed with `languages = ["typescript"]` only, so the Python, Go and C# steps stay in the live card but are not offered until their languages' batches land; a comment under the card's title says so.
 
 ## Header
 

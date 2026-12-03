@@ -1,6 +1,6 @@
 # Next
 
-Last updated: 2026-12-02.
+Last updated: 2026-12-03.
 
 ## crossroads
 
@@ -8,11 +8,10 @@ The plan is `crossroads/docs/crossroads-plan.md`. The survey design, approved on
 
 1. **Phase 2 groundwork.** Plan item 5 is done, and its two follow-ups landed on `main` with PR #5: the verdict gates on a margin of at least 0.45 alone, and a thin entry pick is flagged as a close call on the card and in the log (`catalog_pick_close`). See "Jev semantics" in `crossroads/docs/crossroads-architecture.md`. Before detectors are tuned, phase 2 must settle the two phase 1 findings in the plan: the component cut is too coarse on real repositories, and TypeScript props interfaces inflate abstractness.
 
-2. **Plan item 10: the code change, starting with TypeScript.** Item 6 is done: its note, under item 6 in `crossroads/docs/crossroads-plan.md` (2026-12-02), reports twelve decisions and keeps every threshold, which lifts the hold on the catalog. Next is step three of item 10: smells gain a `languages` field, grounding treats a smell from another language as `other:`, the log records a catalog version, and the `open_case` description size is measured again. Then move the TypeScript entries in, starting with `owned-listeners`, together with the fixes to existing entries listed under "Reading pass and decisions, 2026-12-02". The drafts are in `crossroads/docs/style-catalog/cards/` and `crossroads/docs/style-catalog/<language>.md`. Two findings from the note go with it: duplication (four `other:duplicated-*` smells) is a candidate for the vocabulary, and the by-the-book agent answered "leave" to two picks, one at 0.95, so check those cards' cues against their steps.
+2. **Plan item 10: collect TypeScript decisions on the new catalog.** The code change and the first TypeScript batch are on `feat/crossroads-item10-languages` (2026-12-03); see "Code change and the TypeScript batch, 2026-12-03" under item 10 in `crossroads/docs/crossroads-plan.md`. Once merged, run `/crossroads:smell` on relai-board units until at least three decisions pick an idiom entry, and watch `same` against the open track (an entry at 0.8 or above in most runs is removed). Before the Python batch, decide how to keep the `open_case` description from growing (now about 810 tokens): shorter cues, or full cues only in the `open_case` reply.
 3. **Plan item 9: several Jev calls on a close call.** No longer waiting on item 6. The note found that the paired runs cannot isolate the judge, because each run writes new proposals, so a comparison of the stand-in and Jev on one shared packet fits here.
 
 Waiting on the user:
 
-- Review and merge the PR from the branch `docs/crossroads-item6-note`, which carries the item 6 note (opened 2026-12-02).
-- The decision logs the note reads are not committed in their repositories: `relai-board/.crossroads/decisions.jsonl` is modified on `refactor/repo-selector-list`, and `.crossroads/` is untracked in FlowTeam (on `fix/cli-async-input`) and HollowWard (on `refactor/balance-run`). Commit them, or the sample behind the note can be lost.
-- Choose which of items 10 and 9 to start first.
+- Review and merge the PR from `feat/crossroads-item10-languages` (code change, six TypeScript entries, Go and TypeScript card fixes, the narrowed `if_ladder` cue; opened 2026-12-03).
+

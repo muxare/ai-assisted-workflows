@@ -12,6 +12,7 @@
 - Do not wrap unexpected errors (bugs, lost connections) in the failure type. Let them throw.
 - Do not introduce a functional library for three steps. A small result type and early returns are enough.
 - Keep side effects that must not run after a failure behind the step that can fail.
+- In TypeScript, the Google style guide prefers throwing to returning an object with an error property. Keep the result type inside the workflow, convert it at the edge as in step 4, and say in the proposal that this departs from that guide, so a reviewer who follows it sees the choice was deliberate.
 
 **Done when**
 - The main path reads top to bottom as the list of steps.

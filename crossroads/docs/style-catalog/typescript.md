@@ -6,6 +6,8 @@ On 2026-12-02 every anchored link in this file (4 full URLs and 46 short `#id` r
 
 Four rules survive. All four come with a new smell rather than reusing an existing one, because none of the fourteen current cues describes them. Each proposed entry has `kind = "idiom"` and `languages = ["typescript"]` (see open question 1 about JavaScript).
 
+Two of these landed in the live catalog on 2026-12-03, in the first TypeScript batch of item 10: `owned-listeners` (section 1.1) and `constructor-local-state` (section 1.4), with their smells, weights and cards as drafted here. Their live cards are `catalog/cards/owned-listeners.md` and `catalog/cards/constructor-local-state.md`, and those files, not the drafts below, are now the ones to change. `focused-try` and `options-object` landed in their merged, language-neutral forms, whose drafts are `cards/focused-try.md` and `cards/options-parameter.md`. Open question 1 was settled by treating JavaScript units as TypeScript for scoping, and open question 2 by a TypeScript trap in the live `railway-workflow` card.
+
 Two of the four (the constructor-state one and, in its original wording, the listener one) are about classes. Most live runs are on React function components in relai-board, where classes are rare, so the listener card is written to cover `useEffect` as well; the constructor-state entry will fire mainly on services and stores.
 
 ## 1. Candidates

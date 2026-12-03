@@ -65,8 +65,8 @@ class CatalogTests(unittest.TestCase):
         self.catalog = load_catalog(self.cfg)
 
     def test_bundled_catalog_is_valid_and_every_entry_reachable(self):
-        self.assertEqual(len(self.catalog.entries), 9)
-        self.assertEqual(len(self.catalog.smells), 14)
+        self.assertEqual(len(self.catalog.entries), 15)
+        self.assertEqual(len(self.catalog.smells), 20)
         for entry in self.catalog.entries.values():
             self.assertIn("**Fits when**", entry.card)
             self.assertIn("**Done when**", entry.card)
@@ -91,6 +91,32 @@ class CatalogTests(unittest.TestCase):
             with self.assertRaises(ConfigError):
                 load_config(project, {"CROSSROADS_DECIDER": "gpt"})
 
+    def test_smell_languages_and_catalog_version_are_parsed(self):
+        cards = {"one": "card"}
+        data = {"version": "2026-12-03.1",
+                "smells": {"go_less": {"cue": "c", "points_to": ["one"], "languages": ["python", "typescript"]},
+                           "anywhere": {"cue": "c", "points_to": ["one"]}},
+                "entries": {"one": {"kind": "idiom", "title": "T", "summary": "S", "languages": ["typescript"]}}}
+        catalog = parse_catalog(data, cards, "test")
+        self.assertEqual(catalog.version, "2026-12-03.1")
+        self.assertEqual((catalog.smells["go_less"].languages, catalog.smells["anywhere"].languages), (("python", "typescript"), ()))
+        self.assertEqual([catalog.smells["go_less"].offered(lang) for lang in ("python", "javascript", "go")], [True, True, False])
+        self.assertTrue(catalog.smells["anywhere"].offered("go"))
+        self.assertEqual(parse_catalog({k: v for k, v in data.items() if k != "version"}, cards, "test").version, "")
+        bad = {**data, "version": 3, "smells": {**data["smells"], "x_y": {"cue": "c", "points_to": ["one"], "languages": ["javascript"]}}}
+        bad["smells"]["anywhere"] = {"cue": "c", "points_to": ["one"], "languages": "go"}
+        with self.assertRaises(ConfigError) as caught:
+            parse_catalog(bad, cards, "test")
+        for part in ("version must be a string", "smell anywhere: languages must be a list", "list 'typescript', not 'javascript'"):
+            self.assertIn(part, str(caught.exception))
+
+    def test_bundled_catalog_scopes_the_go_mismatches(self):
+        self.assertTrue(self.catalog.version)
+        for smell_id in ("interleaved_error_checks", "manual_collection_loop"):
+            smell = self.catalog.smells[smell_id]
+            self.assertFalse(smell.offered("go"))
+            self.assertTrue(all(smell.offered(lang) for lang in ("python", "typescript", "javascript", "csharp")))
+
     def test_merge_is_deep_and_leaves_inputs_alone(self):
         base = {"a": {"x": 1, "y": 2}, "b": 1}
         self.assertEqual(merge(base, {"a": {"y": 3}}), {"a": {"x": 1, "y": 3}, "b": 1})
@@ -102,8 +128,8 @@ class GroundTests(unittest.TestCase):
         self.catalog = load_catalog(load_config(None, {}))
         self.lines = PRICING.split("\n")
 
-    def run_ground(self, observed, start=4, end=23):
-        return ground.ground(observed, self.lines, start, end, self.catalog, LIMITS)
+    def run_ground(self, observed, start=4, end=23, lang="python"):
+        return ground.ground(observed, self.lines, start, end, self.catalog, LIMITS, lang)
 
     def test_exact_quote_is_grounded_with_its_line(self):
         grounded, dropped = self.run_ground([{"id": "if_ladder", "quote": "   " + LADDER + "  ", "note": "n"}])
@@ -138,8 +164,23 @@ class GroundTests(unittest.TestCase):
         self.assertEqual([s["id"] for s in grounded], ["if_ladder", "deep_nesting"])
         self.assertEqual(sorted(d["id"] for d in dropped), ["if_ladder", "long_function"])
 
+    def test_smell_from_another_language_becomes_other(self):
+        quote = 'db.save_quote(order["id"], total * (1 - discount))'
+        grounded, dropped = self.run_ground([{"id": "interleaved_error_checks", "quote": quote, "note": "n"},
+                                             {"id": "if_ladder", "quote": LADDER}], lang="go")
+        self.assertEqual(dropped, [])
+        self.assertEqual([s["id"] for s in grounded], ["if_ladder", "other:interleaved-error-checks"])
+        moved = grounded[1]
+        self.assertEqual((moved["in_catalog"], moved["weight"], moved["outside_languages"]), (False, LIMITS["other_weight"], "interleaved_error_checks"))
+        self.assertIn("not offered for go", moved["cue"])
+        self.assertEqual(tracks.candidates(grounded, self.catalog, "go"), [{"entry": "decision-table", "title": "Decision table", "weight": 3, "via": ["if_ladder"]}])
+        grounded, _ = self.run_ground([{"id": "interleaved_error_checks", "quote": quote}], lang="javascript")
+        self.assertEqual((grounded[0]["id"], grounded[0]["in_catalog"]), ("interleaved_error_checks", True))
+        self.assertNotIn("outside_languages", grounded[0])
+
     def test_language_and_numbering(self):
         self.assertEqual((ground.language("a/b.tsx"), ground.language("X.cs"), ground.language("Makefile")), ("typescript", "csharp", "unknown"))
+        self.assertEqual([ground.language(f"a.{ext}") for ext in ("js", "jsx", "mjs", "cjs")], ["javascript"] * 4)
         self.assertEqual(ground.numbered(["a", "b", "c"], 2, 3), "2  b\n3  c")
 
 
@@ -151,6 +192,15 @@ class TrackTests(unittest.TestCase):
     def test_candidates_sum_weights_across_smells(self):
         cands = tracks.candidates(self.smells, self.catalog, "python")
         self.assertEqual([(c["entry"], c["weight"]) for c in cands], [("decision-table", 5), ("functional-core-shell", 3)])
+
+    def test_javascript_is_scoped_as_typescript(self):
+        data = {"smells": {"loop": {"cue": "c", "points_to": ["ts-only", "py-only"], "languages": ["python", "typescript"]}},
+                "entries": {"ts-only": {"kind": "idiom", "title": "TS", "summary": "S", "languages": ["typescript"]},
+                            "py-only": {"kind": "idiom", "title": "PY", "summary": "S", "languages": ["python"]}}}
+        catalog = parse_catalog(data, {"ts-only": "card", "py-only": "card"}, "test")
+        entries = lambda lang: [c["entry"] for c in tracks.candidates([{"id": "loop"}], catalog, lang)]
+        self.assertEqual((entries("javascript"), entries("typescript"), entries("python"), entries("go")),
+                         (["ts-only"], ["ts-only"], ["py-only"], []))
 
     def test_pick_question_always_offers_none(self):
         cands = tracks.candidates(self.smells, self.catalog, "python")
@@ -366,6 +416,7 @@ class ApiTests(unittest.TestCase):
         chosen = api.choose({"case_id": opened["case_id"], "pick": "open", "by": "human"}, self.env)
         self.assertEqual(chosen["status"], "chosen")
         record = json.loads((self.project / ".crossroads" / "decisions.jsonl").read_text().splitlines()[0])
+        self.assertEqual(record["catalog_version"], load_catalog(load_config(None, {})).version)
         flagged = next(o for o in judged["options"] if o["id"] == "open")["overrides_clear_verdict"]
         self.assertEqual(record["overrode_clear_verdict"], flagged)
         self.assertEqual(record["overrode_clear_verdict"], bool(record["clear"]) and record["followed_verdict"] is False)
@@ -418,6 +469,10 @@ class ApiTests(unittest.TestCase):
         self.assertIn("could not be located", self.open(unit="nope")["error"])
         self.assertIn("must satisfy", self.open(start_line=10, end_line=999)["error"])
         self.assertIn("vocabulary", self.open(smells=[]))
+        (self.project / "src" / "main.go").write_text("package main\n\nfunc run() error {\n\treturn nil\n}\n")
+        go_vocabulary = [s["id"] for s in self.open(file="src/main.go", unit="run", smells=[])["vocabulary"]]
+        self.assertNotIn("interleaved_error_checks", go_vocabulary)
+        self.assertIn("if_ladder", go_vocabulary)
         opened = self.open(smells=[{"id": "other:flag-argument", "quote": "def quote(order, customer, db):"}])
         self.assertEqual((opened["catalog"]["entry"], opened["briefs"]["catalog"]), (None, None))
         extra = api.judge_case({"case_id": opened["case_id"], "open_proposal": proposal(), "catalog_proposal": proposal()}, self.env)
@@ -470,6 +525,17 @@ class StatsTests(unittest.TestCase):
         s = stats.summarize(records)
         self.assertEqual(s["clear_overrides_with_reason"], {"n": 3, "hits": 1, "rate": 0.33})
         self.assertIn("Clear verdicts overridden by a person: 3; with a reason: 1 of 3 (33%)", stats.render(s))
+
+    def test_decisions_split_by_catalog_version_and_old_records_read_fine(self):
+        records = [
+            {"type": "decision", "case": "1", "pick": "open"},  # written before the log recorded a catalog version
+            {"type": "decision", "case": "2", "pick": "catalog", "catalog_version": "2026-12-03.1"},
+            {"type": "decision", "case": "3", "pick": "open", "catalog_version": "2026-12-03.1"},
+            {"type": "decision", "case": "4", "pick": "leave", "catalog_version": None},
+        ]
+        s = stats.summarize(records)
+        self.assertEqual(s["picks_by_catalog_version"], {"2026-12-03.1": {"catalog": 1, "open": 1}, "unversioned": {"open": 1, "leave": 1}})
+        self.assertIn("Picked with catalog unversioned: open 1, leave 1", stats.render(s))
 
 
 class FitStateTests(unittest.TestCase):

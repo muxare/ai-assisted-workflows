@@ -1,0 +1,24 @@
+# Typed failures instead of matching text
+
+<!-- Scope: catalog.toml offers this entry for TypeScript (and JavaScript) units only, since the TypeScript batch of 2026-12-03. The Python, Go and C# lines are kept on purpose for when those batches land; on a TypeScript unit, follow the general and TypeScript parts. -->
+
+**Fits when** code decides what to do about a failure by reading its text or a raw code: comparing or searching the message (`str(e)`, `err.Error()`, `e.message`, `ex.Message`), or branching on `errno`, `HResult` or a string code, so the producer's wording has become part of the caller's logic.
+
+**Steps**
+1. List the distinct reactions in the catching code (retry, tell the user, treat as empty, give up) and, for each, the place where the failure is created. Each reaction is a distinction the failures must carry. Failures with the same reaction are one kind, however many places raise them.
+2. For each distinction, use an existing type that already says it before inventing one: `FileNotFoundError`, `PermissionError`, `TimeoutError` and the other `OSError` subclasses in Python; `fs.ErrNotExist`, `io.EOF` or `context.DeadlineExceeded` in Go; `FileNotFoundException`, `InvalidOperationException` or an `ArgumentException` subtype in C#. TypeScript's built-in errors rarely say what a caller needs, so step 3 usually applies there.
+3. Where none fits, give the producer the structure, with the caller's data in fields rather than in the message, and raise it at each site from step 1, keeping the original failure as the cause. In Python, one base (`class PaymentError(Exception)`) with a subclass per distinction, raised with `raise CardDeclined(...) from err`. In Go, an exported sentinel (`var ErrNotFound = errors.New(...)`) when the condition carries no data, or an exported error type with fields (as `*fs.PathError` does). In TypeScript, `class NotFoundError extends Error` with a readonly `name` and readonly fields, thrown with `{cause: e}`. In C#, a type deriving from `Exception` with the three standard constructors and a property per datum, thrown with the inner exception.
+4. Make the structure survive the layers between producer and caller. The languages differ here. In Go, every layer wraps with `%w`, not `%v`, and `errors.Is` and `errors.As` see through the chain. In Python, TypeScript and C#, a handler matches only the outermost type: `from err`, `cause` and the inner exception keep the original for the trace, not for matching. A layer that translates must throw a type that carries the distinction itself, or let the original pass through.
+5. Rewrite each catcher as one clause per reaction, most specific first, and delete the text and code checks: `except CardDeclined:` in Python; `errors.Is(err, ErrNotFound)` or `errors.As(err, &target)` in Go; `if (e instanceof NotFoundError)` in TypeScript, rethrowing anything else; `catch (NotFoundException)` in C#, or a `when` filter on a typed property (`HttpRequestException.StatusCode`) where one shared type covers several cases. A filter reads typed properties only, never `Message`, even though the C# language reference's own `when` example filters on `ex.Message.Contains("access denied")`.
+
+**Traps**
+- The producer may be third-party or the platform and expose only text or a raw code (Node's `err.code === 'ENOENT'`, a vendor SDK's message, `SqlException.Number`). Then read it in one adapter function next to the call, translate it to your own type there, and let the rest of the code match on that type.
+- Do not create a type for every failure. Only distinctions some caller acts on need structure. One base and a handful of leaves covers most modules, and a catcher that only logs and rethrows needs none.
+- The types and sentinels become part of the producer's contract, and so does every error a Go layer wraps with `%w`. At a boundary where callers should not depend on what is inside, translate instead of wrapping.
+- In TypeScript, `instanceof` fails for an error from another realm (an iframe, a `vm` context) or from a second copy of the package in the bundle, and for `Error` subclasses compiled to ES5. If either applies, say so in the proposal, and match on a readonly `name` typed as a literal through one type guard.
+- In C#, `catch (X ex) when (ex.Message.Contains(...))` is this smell, even where Microsoft's samples show it. Messages are localized and change between versions.
+- If the catcher catches everything and uses the text only to pick out one case, this card gives that case a type, and `narrow-catch` decides what happens to the rest. Apply this card first, then that one.
+
+**Done when**
+- No code chooses a path from a failure's message, and a raw code from an external producer is read in at most one adapter.
+- Every failure a caller tells apart is a type or a sentinel, matched by `except`, `errors.Is` or `errors.As`, `instanceof`, or `catch` with a filter on a typed property.

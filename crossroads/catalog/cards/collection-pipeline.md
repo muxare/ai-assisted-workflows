@@ -5,7 +5,7 @@
 **Steps**
 1. Say what the loop produces in one sentence. Each clause of that sentence becomes a stage.
 2. Split the loop body into stages in this order: select (filter), reshape (map), combine (group, sum, reduce).
-3. Rewrite it as a chain using the language's own operations: comprehensions and `sum`/`groupby` in Python, `filter`/`map`/`reduce` in TypeScript, LINQ in C#.
+3. Rewrite it as a chain using the language's own operations: comprehensions and `sum`/`groupby` in Python, `filter`/`map`/`reduce` in TypeScript, LINQ in C#. Go has no general pipeline: use a `slices` or `maps` helper where one does the whole job (`slices.IndexFunc`, `slices.DeleteFunc`, `slices.Collect(maps.Keys(m))`), and otherwise keep the loop and extract it into a named function that says what it produces.
 4. Give a name to any stage whose condition or projection is longer than one short expression.
 
 **Traps**
@@ -14,5 +14,5 @@
 - Watch for early exit and running state across iterations: those need `takewhile`, `any`, `all` or a fold, or the loop should stay.
 
 **Done when**
-- No mutable accumulator is declared before the code and appended to inside it.
+- No mutable accumulator is declared before the code and appended to inside it. In Go, one may remain inside the named function from step 3.
 - Each stage can be read without reading the others.

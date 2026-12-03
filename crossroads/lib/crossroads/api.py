@@ -80,20 +80,21 @@ def open_case(args: dict, env: dict | None = None) -> dict:
         if end - start + 1 > limits["max_unit_lines"]:
             return _fail(f"the unit is {end - start + 1} lines; the limit is {limits['max_unit_lines']}. Point at one function inside it.")
         lines = text.split("\n")
+        rel = path.relative_to(project).as_posix()
+        lang = ground.language(rel)
         observed = args.get("smells")
         if not isinstance(observed, list) or not observed:
-            return _fail("smells must be a non-empty list of {id, quote, note}", vocabulary=vocabulary(catalog))
-        grounded, dropped = ground.ground(observed, lines, start, end, catalog, limits)
-        rel = path.relative_to(project).as_posix()
+            return _fail("smells must be a non-empty list of {id, quote, note}", vocabulary=vocabulary(catalog, lang))
+        grounded, dropped = ground.ground(observed, lines, start, end, catalog, limits, lang)
         if not grounded:
             return {"status": "nothing_grounded", "file": rel, "dropped": dropped,
                     "next": "No observed smell could be verified against the file. Tell the user; do not open a case."}
         stamp = store.now()
         case = {
             "id": store.new_case_id(stamp, rel, str(args.get("unit", ""))),
-            "created": stamp, "version": __version__, "file": rel,
+            "created": stamp, "version": __version__, "catalog_version": catalog.version or None, "file": rel,
             "unit": str(args.get("unit") or f"lines {start}-{end}")[:120],
-            "start": start, "end": end, "lang": ground.language(rel),
+            "start": start, "end": end, "lang": lang,
             "task": ground.norm(str(args.get("task") or ""))[:300],
             "smells": grounded, "dropped": dropped,
         }
@@ -135,8 +136,10 @@ def open_case(args: dict, env: dict | None = None) -> dict:
         return _fail(str(error))
 
 
-def vocabulary(catalog) -> list[dict]:
-    return [{"id": s.id, "cue": s.cue} for s in catalog.smells.values()]
+def vocabulary(catalog, lang: str | None = None) -> list[dict]:
+    """The smell ids an observer may report: every one, or only those offered for `lang`."""
+    return [{"id": s.id, "cue": s.cue, **({"languages": list(s.languages)} if s.languages else {})}
+            for s in catalog.smells.values() if lang is None or s.offered(lang)]
 
 
 def judge_case(args: dict, env: dict | None = None) -> dict:
@@ -236,7 +239,8 @@ def choose(args: dict, env: dict | None = None) -> dict:
         case["choice"] = {"pick": track, "option": option["id"], "by": by, "reason": reason, "at": stamp}
         store.save_case(project, case)
         store.append_log(project, {
-            "type": "decision", "ts": stamp, "case": case["id"], "file": case["file"], "unit": case["unit"],
+            "type": "decision", "ts": stamp, "case": case["id"], "catalog_version": case.get("catalog_version"),
+            "file": case["file"], "unit": case["unit"],
             "lang": case["lang"], "smells": [s["id"] for s in case["smells"]],
             "catalog_entry": case["catalog"]["entry"], "catalog_picked_by": case["catalog"]["picked_by"],
             "catalog_p": case["catalog"].get("p"), "catalog_pick_close": case["catalog"].get("close"),
@@ -308,7 +312,8 @@ def doctor(env: dict | None = None) -> dict:
         env, project, cfg = _setup(env)
         check("project", True, str(project))
         catalog = load_catalog(cfg, project)
-        check("catalog", True, f"{len(catalog.smells)} smells, {len(catalog.entries)} entries from {catalog.source}")
+        check("catalog", True, f"{len(catalog.smells)} smells, {len(catalog.entries)} entries, version "
+                               f"{catalog.version or 'not set'}, from {catalog.source}")
         name, ask = _decider(cfg, env)
         detail = {"jev": f"Jev ({cfg['jev']['model']}) with TYPESAFE_API_KEY",
                   "mock": "CROSSROADS_MOCK is set: answers are scripted, not judged",

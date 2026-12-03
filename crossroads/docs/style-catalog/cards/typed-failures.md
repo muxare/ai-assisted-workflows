@@ -1,6 +1,6 @@
 # Draft card: `typed-failures`
 
-Draft for plan item 10 (`../../crossroads-plan.md`), written on 2026-12-02 from the Python and Go passes and from new TypeScript and C# steps. Nothing here is in the live catalog. It is the raising half of the error group described in `../../crossroads-style-catalog.md`; the catching half is `narrow-catch.md` in this directory.
+Draft for plan item 10 (`../../crossroads-plan.md`), written on 2026-12-02 from the Python and Go passes and from new TypeScript and C# steps. The card landed in the live catalog on 2026-12-03, in the first TypeScript batch of item 10: the live card is `catalog/cards/typed-failures.md`, and that file, not this draft, is now the one to change. The smell and the entry were landed with `languages = ["typescript"]` only, so the Python, Go and C# steps stay in the live card but are not offered until their languages' batches land; a comment under the card's title says so. It is the raising half of the error group described in `../../crossroads-style-catalog.md`; the catching half is `narrow-catch.md` in this directory.
 
 - **Proposed smell:** `failure_matched_by_text`
 - **Cue:** "a catch, except or error check that chooses a path by reading the failure's message, errno, HResult or string code (==, contains, startswith, regexp), outside a single adapter function that translates it into a typed failure"

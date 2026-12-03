@@ -1,6 +1,17 @@
 # The fixed set the catalog track chooses from.
 # Smells are the closed vocabulary an observer may report. `points_to` maps a smell to entries.
 # A smell outside this list is reported as "other:<kebab-name>" and reaches the open track only.
+#
+# `languages` scopes a smell or an entry, and is an allow-list: a missing or empty list means every language.
+# The names are the unit labels from lib/crossroads/ground.py (python, typescript, csharp, go, ...), except
+# that the catalog reads javascript as typescript, so list typescript and never javascript.
+# A smell reported for a unit whose language it does not list is kept as "other:<its-id-in-kebab-case>"
+# and reaches the open track only; an entry a unit's language does not list is never a candidate.
+#
+# `version` names this catalog in the decision log, so decisions can be split by it. The form is the date
+# of the change and a counter for that day; change it whenever smells, entries or cards change.
+
+version = "2026-12-03.1"
 
 [smells.state_dispatch]
 cue = "if/switch on a status, state or phase member that is assigned or rejected per branch"
@@ -8,7 +19,7 @@ points_to = ["state-machine"]
 weight = 4
 
 [smells.if_ladder]
-cue = "a chain of 4 or more branches that reads 3 or more distinct inputs to reach one outcome"
+cue = "a chain of 4 or more branches that each only compute one value, chosen by testing 3 or more distinct inputs; not a dispatch on one key whose branches do different work"
 points_to = ["decision-table"]
 weight = 3
 
@@ -21,11 +32,13 @@ weight = 2
 cue = "a loop that builds a list, sum or map by hand with add/push/append or x[k] +="
 points_to = ["collection-pipeline"]
 weight = 2
+languages = ["python", "typescript", "csharp", "java", "kotlin", "swift", "rust", "c", "cpp", "php", "ruby"]  # every language but Go
 
 [smells.interleaved_error_checks]
 cue = "3 or more early exits (return, throw, catch-to-value) interleaved with 2 or more steps of real work"
 points_to = ["railway-workflow"]
 weight = 3
+languages = ["python", "typescript", "csharp", "java", "kotlin", "swift", "rust", "c", "cpp", "php", "ruby"]  # every language but Go
 
 [smells.repeated_guards]
 cue = "2 or more leading guards that re-check the shape or range of parameters"
@@ -38,7 +51,7 @@ points_to = ["boundary-parsing"]
 weight = 3
 
 [smells.unstructured_concurrency]
-cue = "fire-and-forget work: async void, discarded Task.Run or create_task, .Wait(), floating promise, setTimeout"
+cue = "fire-and-forget work: async void, discarded Task.Run or create_task, .Wait() on a task, floating promise, setTimeout, a go statement whose goroutine nothing waits for or cancels"
 points_to = ["structured-concurrency"]
 weight = 4
 
@@ -71,6 +84,46 @@ weight = 1
 cue = "many interacting branches and conditions with no single dominant shape"
 points_to = []
 weight = 1
+
+# TypeScript batch, 2026-12-03 (plan item 10). These smells and their entries are offered for
+# TypeScript only for now, even where the card has steps for other languages; those languages
+# are added when their batches land.
+
+[smells.listener_without_teardown]
+cue = "addEventListener, subscribe or on(...) installed with an inline arrow or a .bind(...) call, with no matching remove that uses the same reference"
+points_to = ["owned-listeners"]
+weight = 3
+languages = ["typescript"]
+
+[smells.module_state]
+cue = "a function that reads or writes a module-level, package-level or static variable holding a mutable collection, cache, client, counter or settings"
+points_to = ["owned-state"]
+weight = 3
+languages = ["typescript"]
+
+[smells.failure_matched_by_text]
+cue = "a catch, except or error check that chooses a path by reading the failure's message, errno, HResult or string code (==, contains, startswith, regexp), outside a single adapter function that translates it into a typed failure"
+points_to = ["typed-failures"]
+weight = 3
+languages = ["typescript"]
+
+[smells.positional_knobs]
+cue = "3 or more parameters that only tune behaviour and have no natural order (optional, defaulted, or passed as a zero value by most callers), or a call site that passes undefined, null, nil, 0 or false only to reach a later argument"
+points_to = ["options-parameter"]
+weight = 2
+languages = ["typescript"]
+
+[smells.wide_try]
+cue = "a try block of 5 or more statements in which only 1 or 2 calls can throw what the catch handles"
+points_to = ["focused-try"]
+weight = 2
+languages = ["typescript"]
+
+[smells.constructor_only_state]
+cue = "a field, parameter property or private method read or written only during construction"
+points_to = ["constructor-local-state"]
+weight = 2
+languages = ["typescript"]
 
 # ---------------------------------------------------------------- entries
 
@@ -118,3 +171,41 @@ summary = "Business logic talks to a vendor directly; put an interface the logic
 kind = "structure"
 title = "Aggregate with invariants"
 summary = "Rules about a type live in its callers; move them into methods on the type and close the setters."
+
+# TypeScript batch, 2026-12-03 (plan item 10): offered for TypeScript only for now, see the note above the batch's smells.
+
+[entries.owned-listeners]
+kind = "idiom"
+languages = ["typescript"]
+title = "Stable handler with teardown"
+summary = "A listener is installed and never removed; give it a stable reference and remove it where its owner ends."
+
+[entries.owned-state]
+kind = "idiom"
+languages = ["typescript"]
+title = "Owned state"
+summary = "Functions share state through a mutable module, package or static variable; give the state an owner the caller constructs and passes in."
+
+[entries.typed-failures]
+kind = "idiom"
+languages = ["typescript"]
+title = "Typed failures instead of matching text"
+summary = "Callers tell failures apart by message or code; give the producer distinct types or sentinels and let each caller match on those."
+
+[entries.options-parameter]
+kind = "idiom"
+languages = ["typescript"]
+title = "Options parameter"
+summary = "Optional knobs with no natural order are passed by position; take them as one options object or struct, so call sites name what they set."
+
+[entries.focused-try]
+kind = "idiom"
+languages = ["typescript"]
+title = "Focused try blocks"
+summary = "A try wraps far more than can throw; shrink it to the calls the catch is for, so the reader sees what fails and how."
+
+[entries.constructor-local-state]
+kind = "idiom"
+languages = ["typescript"]
+title = "Constructor-local state"
+summary = "The class keeps members it only needs while it is built; make them constructor locals so the instance holds only what its methods read."
