@@ -148,9 +148,10 @@ skills/smell, skills/log       the two commands
 agents/                        open-track, by-the-book, blind-judge
 hooks/hooks.json               the note after an edit, the line when Jev or an agent is asked
 catalog/                       20 smells, 15 entries, one card per entry
-lib/crossroads/                pure: ground, tracks, judge, card, stats, measure, nudge, announce, facts, graph
+lib/crossroads/                pure: ground, tracks, judge, multicall, card, stats, measure, nudge, announce, facts, graph
                                shell: api, jev, store, config, history, survey
-scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py, jev_probe.py (plan item 5)
+scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py, jev_probe.py (plan item 5),
+                               jev_multicall.py (plan item 9)
 tests/                         unit tests and small fixture repositories, no network
 ```
 
