@@ -158,7 +158,31 @@ class Survey(unittest.TestCase):
         self.assertIn("component_depth", str(caught.exception))
         self.assertIn("min_shared", str(caught.exception))
         self.assertIn("exclude", str(caught.exception))
+        self.assertIn("split_share", str(caught.exception))
         survey.settings(load_config(None))
+        for bad in (0.5, 1.2, True, "0.7"):
+            with self.assertRaises(ConfigError):
+                survey.settings({"survey": {**load_config(None)["survey"], "split_share": bad}})
+
+    def test_a_repository_sets_its_own_component_cut(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp)
+            files = {"Shop/Shop.csproj": "<Project Sdk=\"Microsoft.NET.Sdk\"></Project>\n",
+                     "Shop/Domain/Order.cs": "namespace Shop.Domain;\npublic class Order {}\n",
+                     "Shop/Billing/Invoice.cs": "namespace Shop.Billing;\nusing Shop.Domain;\npublic class Invoice {}\n"}
+            for path, text in files.items():
+                (repo / path).parent.mkdir(parents=True, exist_ok=True)
+                (repo / path).write_text(text, encoding="utf-8")
+            with mock.patch.dict(os.environ, {"GIT_CEILING_DIRECTORIES": str(repo.parent)}):
+                default = survey.facts(repo, load_config(repo), write=False)
+                (repo / ".crossroads").mkdir()
+                (repo / ".crossroads" / "config.toml").write_text("[survey]\ncomponent_depth = 2\nsplit_share = 1.0\n")
+                cfg = load_config(repo)
+                finer = survey.facts(repo, cfg, write=False)
+            self.assertEqual((cfg["survey"]["component_depth"], cfg["survey"]["split_share"]), (2, 1.0))
+            self.assertEqual([row["name"] for row in default["L1"]["components"]], ["Shop"])
+            self.assertEqual([row["name"] for row in finer["L1"]["components"]], ["Shop/Billing", "Shop/Domain"])
+            self.assertEqual([row["id"] for row in finer["L1"]["edges"]], ["L1:edge:Shop/Billing->Shop/Domain"])
 
     def test_exclude_globs(self):
         patterns = ["node_modules", "*.g.cs", "docs/*.py"]
