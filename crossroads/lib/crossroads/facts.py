@@ -215,8 +215,94 @@ def _scan_ts(text: str) -> tuple[list[Import], int, int]:
     types = abstract = 0
     for match in TS_TYPE.finditer(blanked):
         types += 1
-        abstract += match.group(1) != "class" and match.group(1) != "enum"
+        if match.group(1) == "interface":
+            abstract += _ts_contract(blanked, match.end())
+        else:
+            abstract += match.group(1) != "class" and match.group(1) != "enum"
     return imports, types, abstract
+
+
+TS_OPEN, TS_CLOSE = "({[<", ")}]>"
+TS_METHOD = re.compile(r"^(?:readonly\s+)?(?:[A-Za-z_$][\w$]*|\[\])\??\s*(?:<>)?\s*\(\)")
+TS_CALL = re.compile(r"^(?:new\s*)?(?:<>)?\s*\(\)")
+TS_FN_PROP = re.compile(r"^(?:readonly\s+)?(?:[A-Za-z_$][\w$]*|\[\])\??\s*:\s*(?:new\s*)?(?:<>)?\s*\(\)\s*=>")
+TS_CONTINUES = ("|", "&", "=>", ":", "?", "=")
+
+
+def _ts_contract(blanked: str, start: int) -> bool:
+    """Whether the interface whose name starts just before `start` is a behaviour contract, not a data shape.
+
+    A contract declares a method signature (`save(order: Order): void`), a call or construct signature, or has
+    members that are all function-typed (`load: (id: string) => Order`). A props or data interface is mostly
+    plain properties; callbacks among them (`onClose: () => void`) do not make it a contract, which is how
+    React props carry behaviour. An empty interface, or one that only extends others, is not a contract.
+    """
+    body = _ts_interface_body(blanked, start)
+    members = _ts_members(body) if body is not None else []
+    if not members:
+        return False
+    if any(TS_METHOD.match(member) or TS_CALL.match(member) for member in members):
+        return True
+    return all(TS_FN_PROP.match(member) for member in members)
+
+
+def _ts_interface_body(blanked: str, start: int) -> str | None:
+    """The text between the braces of the interface body, skipping `<...>` type parameters in the header."""
+    angle = 0
+    pos = start
+    while pos < len(blanked):
+        char = blanked[pos]
+        if char == "<":
+            angle += 1
+        elif char == ">" and blanked[pos - 1] != "=":
+            angle -= 1
+        elif char == "{" and angle <= 0:
+            break
+        elif char in ";" and angle <= 0:
+            return None
+        pos += 1
+    else:
+        return None
+    depth = 0
+    for end in range(pos, len(blanked)):
+        if blanked[end] == "{":
+            depth += 1
+        elif blanked[end] == "}":
+            depth -= 1
+            if depth == 0:
+                return blanked[pos + 1:end]
+    return None
+
+
+def _ts_members(body: str) -> list[str]:
+    """The body's members, each with everything inside brackets dropped: `m(a: T): U` reads as `m(): U`.
+
+    Members end at `;`, `,` or a line break at the top level; a line that starts or ends with a type operator
+    (`|`, `&`, `=>`, `:`) continues the member before it.
+    """
+    flat: list[str] = []
+    depth = 0
+    for pos, char in enumerate(body):
+        if char in TS_OPEN:
+            if depth == 0:
+                flat.append(char)
+            depth += 1
+        elif char in TS_CLOSE and not (char == ">" and pos and body[pos - 1] == "="):
+            depth = max(depth - 1, 0)
+            if depth == 0:
+                flat.append(char)
+        elif depth == 0:
+            flat.append(char)
+    members: list[str] = []
+    for piece in re.split(r"[;,\n]", "".join(flat)):
+        piece = piece.strip()
+        if not piece:
+            continue
+        if members and (piece.startswith(TS_CONTINUES) or members[-1].endswith(TS_CONTINUES)):
+            members[-1] += " " + piece
+        else:
+            members.append(piece)
+    return members
 
 
 # c#
@@ -727,6 +813,7 @@ class _CsResolver:
 # ------------------------------------------------------------------ components
 
 TRIVIAL_FILES = {"__init__.py", "main.go"} | {"index" + ext for ext in TS_EXTS}
+SPLIT_SHARE = 0.7   # the [survey] split_share default; see `split_roots`
 
 
 def component(path: str, roots: dict[str, str] | None = None, depth: int = 1) -> str:
@@ -739,12 +826,13 @@ def component(path: str, roots: dict[str, str] | None = None, depth: int = 1) ->
     root. `source_roots` builds a better mapping from the scanned files and build files.
 
     A label ending in "/" is a prefix that does not count toward `depth`: `source_roots` gives one to a root
-    it has split. When every production file under an unlabelled source root lives in one top-level folder
-    F, with nothing beside it but trivial files (TRIVIAL_FILES: `__init__.py`, `index.*`, `main.go`),
-    components are taken one level below F: `lib/crossroads/facts.py` is `crossroads/facts` rather than
-    `crossroads`, and `src/shop/domain/order.py` is `shop/domain`. A file directly in F is named F/<stem>, a
-    trivial one just F. A depth above 1 still adds levels below that. Labelled roots (a C# project, a Go
-    module, a workspace package) are never split: their label already names one unit.
+    it has split. When one top-level folder F holds at least the split share of an unlabelled source root's
+    production files (trivial files directly in the root, TRIVIAL_FILES: `__init__.py`, `index.*`, `main.go`,
+    not counted; see `split_roots`), components are taken one level below F while its siblings stay whole:
+    `lib/crossroads/facts.py` is `crossroads/facts` rather than `crossroads`, and `src/shop/domain/order.py`
+    is `shop/domain`. A file directly in F is named F/<stem>, a trivial one just F. A depth above 1 still adds
+    levels below that. Labelled roots (a C# project, a Go module, a workspace package) are never split: their
+    label already names one unit, and a repository that wants them cut finer sets `component_depth` to 2.
     """
     parts = path.split("/")
     if roots is None:
@@ -768,14 +856,19 @@ def component(path: str, roots: dict[str, str] | None = None, depth: int = 1) ->
     return "/".join(names[:max(depth, 1)])
 
 
-def split_roots(roots: dict[str, str], paths: list[str]) -> dict[str, str]:
-    """`roots` with every unlabelled root that holds a single top-level folder split one level down (see `component`).
+def split_roots(roots: dict[str, str], paths: list[str], share: float = SPLIT_SHARE) -> dict[str, str]:
+    """`roots` with every unlabelled root whose production files mostly sit in one top-level folder split one level down.
 
-    `paths` are the production source files. The split root R/F is added with the label "F/"; R itself stays,
-    so trivial files beside F keep their names. A folder that already is a root is not split again.
+    `paths` are the production source files. A folder F under an unlabelled root R is dominant when it holds at
+    least `share` of R's non-trivial production files (TRIVIAL_FILES directly in R are not counted; files beside F
+    and in sibling folders are). With `share` above one half at most one folder can qualify. The split root R/F
+    is added with the label "F/" (see `component`); R itself stays, so sibling folders and loose files keep their
+    names. A folder that already is a root is not split again. `share` 1.0 is the old rule: split only when
+    nothing but trivial files sits beside F.
     """
     out = dict(roots)
-    below: dict[str, tuple[set[str], bool]] = {}
+    counts: dict[str, dict[str, int]] = {}
+    totals: dict[str, int] = {}
     for path in sorted(paths):
         candidates = [root for root in roots if _under(path, root)]
         if not candidates:
@@ -784,28 +877,29 @@ def split_roots(roots: dict[str, str], paths: list[str]) -> dict[str, str]:
         if roots[root]:
             continue
         rest = (path[len(root) + 1:] if root else path).split("/")
-        folders, loose = below.setdefault(root, (set(), False))
+        if len(rest) == 1 and rest[0] in TRIVIAL_FILES:
+            continue
+        totals[root] = totals.get(root, 0) + 1
         if len(rest) > 1:
-            folders.add(rest[0])
-        elif rest[0] not in TRIVIAL_FILES:
-            below[root] = (folders, True)
-    for root, (folders, loose) in sorted(below.items()):
-        if len(folders) == 1 and not loose:
-            folder = next(iter(folders))
-            split = _join(root, folder)
-            if split not in roots:
-                out[split] = folder + "/"
+            folders = counts.setdefault(root, {})
+            folders[rest[0]] = folders.get(rest[0], 0) + 1
+    for root, folders in sorted(counts.items()):
+        for folder, count in sorted(folders.items()):
+            if count / totals[root] >= share:
+                split = _join(root, folder)
+                if split not in roots:
+                    out[split] = folder + "/"
     return out
 
 
-def source_roots(files: list[FileFacts], build_texts: dict[str, str]) -> dict[str, str]:
+def source_roots(files: list[FileFacts], build_texts: dict[str, str], share: float = SPLIT_SHARE) -> dict[str, str]:
     """Source roots for `component`, derived from the build files and the scanned files.
 
     Python package roots (see `_PyResolver`) with no label; each *.csproj folder labelled with the project
     name; each go.mod folder labelled with the last segment of its module path, with its `internal/` and
     `pkg/` folders as unlabelled roots; each non-root package.json folder labelled with its package name, and
     `src/` under any package.json folder as a root (labelled like its package). Finally `split_roots` splits
-    every unlabelled root whose production files all live in one top-level folder.
+    every unlabelled root where one top-level folder holds at least `share` of the production files.
     """
     roots: dict[str, str] = {"": ""}
     python = [item for item in files if item.lang == "python"]
@@ -832,7 +926,7 @@ def source_roots(files: list[FileFacts], build_texts: dict[str, str]) -> dict[st
             if folder:
                 roots[folder] = label
             roots[_join(folder, "src")] = label
-    return split_roots(roots, [item.path for item in files if not item.is_test])
+    return split_roots(roots, [item.path for item in files if not item.is_test], share)
 
 
 def _py_roots_of(path: str, resolver: _PyResolver) -> list[str]:
