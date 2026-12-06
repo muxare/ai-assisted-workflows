@@ -90,6 +90,37 @@ print("same >= 0.8:", [(r["catalog_entry"], r["same"]) for r in idiom if (r.get(
 EOF
 ```
 
+## The third run: digital-mentor
+
+Added on 2026-12-06. The relai-board runs gave two decisions where Jev picked an idiom entry for the catalog track (`searchIssues` and `write`), against a target of three, and the count was approved the same day to mean Jev's entry pick, with the person's choices reported beside it. relai-board has no good unit left, so the third run comes from `~/source/repos/digital-mentor`. The scan covered every class, try block, listener, module-level variable, error check and exported signature in `apps/*/src`, `packages/*/src` and `scripts`, test files excluded, against the working tree of 2026-12-06.
+
+The repository turned out thinner than expected for the idioms that relai-board could not reach. None of its 52 classes has a private field, parameter property or private method used only during construction; the only hits are public `readonly` fields that nothing reads, mostly on error classes, so `constructor-local-state` has no unit worth a run. There is no call site that passes a placeholder to reach a later argument and no signature with three knobs, so `options-parameter` has none either, and no try block reaches five statements with one or two throwing calls, so `focused-try` has none. What it does have is one clear module-level counter and two errors matched by their text.
+
+| Step | Unit | Target entry | Why it fits | Risk |
+|---|---|---|---|---|
+| D | `packages/evals/src/offline/script-helpers.ts:toolCalls` | `owned-state` | A module-level `let callCounter = 0` that `toolCalls` increments to build tool-call ids, so ids depend on every earlier call in the process. The unit is twelve lines with no other smell from the vocabulary | It is offline eval support, called from `builder.ts`, `reference-script.ts` and two agent tests, so the answer may be "leave". Unlike relai-board's `write`, no subscriber registry justifies the module state |
+| E | `packages/llm/src/foundry.ts:FoundryLlmProvider.structured` | `typed-failures` | The catch inside the retry closure returns `undefined` when `/JSON/.test(error.message)`, choosing the retry path by reading the message, inline rather than in a translating adapter | LangChain may wrap the parse failure in no typed class, so the open track may keep the regexp; and the class is itself the provider adapter, which the cue's single-adapter exclusion could be read to cover |
+
+Run D first, because it is the cleaner fit; run E if D ends without Jev picking `owned-state`, or to get a fourth data point on a second entry.
+
+Spares, all weaker: `packages/agents/src/tools/mcp-adapter.ts:McpAdapterToolCaller.call` for `typed-failures`, which checks `/Invalid arguments/` on the message although `parseToolError` in `packages/mcp-kit/src/errors.ts` already handles that prefix, but its awaited discovery and invoke between branches will likely pull it to `functional-core-shell`; `scripts/postdeploy.ts:required` for `owned-state`, which reads a module-level `azdEnv` that `main` reassigns, in a one-shot script; `packages/agents/src/prompts.ts:promptParts` for `owned-state`, a module-level `Map` cache next to a file read; `packages/mcp-kit/src/serve.ts:serveUntilSignal` and `apps/web/src/api/client.ts:uploadFile` for `owned-listeners`, an inline `process.once` handler in an entry point and an abort listener that is never removed, both likely to be judged harmless.
+
+### Before running in digital-mentor
+
+The repository is on `feat/digital-mentor-build` with one commit (`30a73c0`, 2026-11-16), no remote, and 66 uncommitted changes on 2026-12-06, mostly a move of document tools from `apps/mcp-document` into `packages/documents` and new READMEs. The files of D and E are unchanged in the working tree, but the skill runs the tests and the decision is committed with the refactoring, so the pending work should be committed first, on its own, by the person who owns it. Then:
+
+```sh
+cd ~/source/repos/digital-mentor && git switch -c chore/crossroads-item10-runs
+pnpm install && pnpm run verify
+claude
+```
+
+```
+/crossroads:smell packages/evals/src/offline/script-helpers.ts:toolCalls
+```
+
+Check the case for catalog `2026-12-03.1` and plugin `0.3.0`, as above, and commit `.crossroads/decisions.jsonl` with the refactoring. The progress script above works from digital-mentor too, run in that repository.
+
 ## When the target is reached
 
-Write the result under item 10 in `crossroads-plan.md`. Say which entries were picked and at what probability, the `same` score for each idiom proposal, whether any entry reached 0.8 in most of its runs and was removed for that reason, and what the "none" and "leave" answers say about the cues, especially `owned-state` in a browser module. Then decide how to keep the `open_case` description from growing (about 810 tokens on 2026-12-03), choosing between shorter cues and full cues only in the `open_case` reply, before the Python batch starts.
+Write the result under item 10 in `crossroads-plan.md`. Say which entries were picked and at what probability, the `same` score for each idiom proposal, whether any entry reached 0.8 in most of its runs and was removed for that reason, and what the "none" and "leave" answers say about the cues, especially `owned-state` in a browser module. How to keep the `open_case` description from growing was decided on 2026-12-06 (ids only in the description, full cues fetched by the skill), and is built on its own branch before the Python batch starts.
