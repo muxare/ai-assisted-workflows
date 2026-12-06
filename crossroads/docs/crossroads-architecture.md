@@ -161,7 +161,7 @@ catalog/cards/*.md               fits when, steps, traps, done when
 lib/crossroads/                  pure: ground, tracks, judge, card, stats, measure, nudge, announce
                                  shell: api, jev, store, config
 scripts/                         mcp_server.py, crossroads.py, nudge.py, announce.py
-tests/                           123 tests, no network
+tests/                           127 tests, no network
 ```
 
 Every step is a pure function between two shell calls, as in the other tools: `packet()` → decider → `decide()`.
@@ -184,7 +184,7 @@ This section was last brought in line with the evidence on 2026-11-30, for versi
 
 **Verified**
 
-- 123 tests, no network, one of them skipped when `typesafe-sdk` is not installed: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook scripts as subprocesses, and the MCP server as a subprocess.
+- 127 tests, no network, one of them skipped when `typesafe-sdk` is not installed: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook scripts as subprocesses, and the MCP server as a subprocess.
 - The Jev adapter and `typesafe-sdk` 0.7.6 send the same request body to a local System One endpoint. Retries on 503, a hard stop on 401, and a missing or mistyped answer are tested.
 - The MCP server completes a handshake, tool listing and tool calls with the official `mcp` Python client 2.3.0.
 - `claude plugin validate --strict` passed on Claude Code 2.1.332 for version 0.1.0. A marketplace install of 0.1.0 loaded 2 skills, 3 agents, 1 hook and 1 MCP server, at about 400 tokens always-on. Version 0.1.1, which adds two hook entries, passed `--strict` again on 2026-11-30, with only an ICON_MISSING warning.

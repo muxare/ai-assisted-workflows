@@ -38,7 +38,12 @@ dir = ""             # empty: the bundled catalog. Otherwise a folder with catal
 exclude = ["node_modules", "bin", "obj", "dist", "build", "out", "vendor", "generated", ".git", ".crossroads",
            "__pycache__", ".venv", "venv", "migrations", "Migrations", "*.min.js", "*.g.cs", "*.Designer.cs",
            "*.pb.go", "*_pb2.py", "*_pb2_grpc.py", "*.d.ts", "tests/fixtures/*"]
-component_depth = 1     # how many folder levels below a source root name a component
+component_depth = 1     # how many folder levels below a source root name a component; set 2 in a repository's own
+                        # .crossroads/config.toml to cut labelled roots (a C# project, a Go module) one level finer
+split_share = 0.7       # a top-level folder holding at least this share of an unlabelled source root's production
+                        # files is split one level down, its siblings staying whole. Must be above 0.5, so only one
+                        # folder can qualify; 0.7 means the folder is more than twice everything beside it. 1.0 splits
+                        # only a folder with nothing but trivial files beside it
 since_days = 365        # git history window for churn and co-change
 min_shared = 3          # co-change pairs need at least this many shared commits
 max_files_per_commit = 30   # larger commits (renames, formatting) are left out of co-change

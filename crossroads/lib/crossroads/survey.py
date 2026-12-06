@@ -34,6 +34,9 @@ def settings(cfg: dict) -> dict:
         value = raw.get(key)
         if not isinstance(value, int) or isinstance(value, bool) or value < (0 if key == "since_days" else 1):
             problems.append(f"survey.{key} must be a positive integer; got {value!r}")
+    share = raw.get("split_share")
+    if not isinstance(share, int | float) or isinstance(share, bool) or not 0.5 < share <= 1:
+        problems.append(f"survey.split_share must be a number above 0.5 and at most 1; got {share!r}")
     exclude = raw.get("exclude", [])
     if not isinstance(exclude, list) or not all(isinstance(item, str) for item in exclude):
         problems.append("survey.exclude must be a list of glob strings")
@@ -204,7 +207,7 @@ def facts(project: Path, cfg: dict, write: bool = True) -> dict:
             complexity[path] = sum(unit.cognitive for unit in measure.units(path, text))
 
     edges = extract.resolve(files, build_texts)
-    roots = extract.source_roots(files, build_texts)
+    roots = extract.source_roots(files, build_texts, opts["split_share"])
 
     why = history.note(project)
     if why:

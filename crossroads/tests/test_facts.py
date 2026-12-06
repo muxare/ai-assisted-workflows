@@ -67,7 +67,20 @@ class ScanTests(unittest.TestCase):
     def test_typescript_types(self):
         text = "export interface I {}\nabstract class A {}\nclass B {}\nenum E { X }\ntype T = string;\n"
         found = facts.scan("x.ts", text)
-        self.assertEqual((found.types, found.abstract_types), (4, 2))
+        self.assertEqual((found.types, found.abstract_types), (4, 1))
+
+    def test_typescript_props_interfaces_are_not_abstract(self):
+        shapes = ("export interface Props { title: string; onClose: () => void; items?: Array<{ id: string }> }\n"
+                  "interface Child extends Props {}\n"
+                  "interface Row {\n  kind:\n    | 'a'\n    | 'b'\n  onPick: (\n    id: string,\n  ) => void\n}\n")
+        found = facts.scan("src/Modal.tsx", shapes)
+        self.assertEqual((found.types, found.abstract_types), (3, 0))
+        contracts = ("interface Repo<T extends { id: string } = {}> {\n  get(id: string): Promise<T>\n  save(item: T): void\n}\n"
+                     "interface Loader { load: (id: string) => Order; readonly clear: () => void }\n"
+                     "interface Fn { (x: number): string }\ninterface Ctor { new (x: number): Foo }\n"
+                     "interface Opt { title: string; render?(): string }\n")
+        found = facts.scan("src/ports.ts", contracts)
+        self.assertEqual((found.types, found.abstract_types), (5, 5))
 
     def test_csharp_usings_and_namespaces(self):
         text = ("global using System.Linq;\nusing static Acme.Math.Ops;\nusing L = System.Collections.Generic.List<int>;\n"
@@ -322,6 +335,23 @@ class ComponentTests(unittest.TestCase):
         self.assertEqual(facts.split_roots({"": ""}, ["app/x.go", "tool.go"]), {"": ""})
         self.assertEqual(facts.split_roots({"": ""}, ["app/x.go", "main.go"]), {"": "", "app": "app/"})
         self.assertEqual(facts.split_roots({"": ""}, ["web/x.ts", "index.ts"]), {"": "", "web": "web/"})
+
+    def test_a_dominant_folder_is_split_and_its_siblings_stay_whole(self):
+        paths = [f"pkg/m{i}/x.py" for i in range(8)] + ["notebooks/a.py", "scripts/b.py", "setup.py", "__init__.py"]
+        roots = facts.split_roots({"": ""}, paths)
+        self.assertEqual(roots, {"": "", "pkg": "pkg/"})
+        self.assertEqual([facts.component(p, roots) for p in ("pkg/m3/x.py", "notebooks/a.py", "setup.py")],
+                         ["pkg/m3", "notebooks", "setup"])
+        # pkg holds 8 of the 11 non-trivial files (the loose setup.py counts, the trivial __init__.py does not)
+        self.assertEqual(facts.split_roots({"": ""}, paths, share=0.72), {"": "", "pkg": "pkg/"})
+        self.assertEqual(facts.split_roots({"": ""}, paths, share=0.73), {"": ""})
+        self.assertEqual(facts.split_roots({"": ""}, paths, share=1.0), {"": ""})
+
+    def test_source_roots_pass_the_share_on(self):
+        files = [facts.scan(p, "") for p in ("src/core/a.ts", "src/core/b.ts", "src/core/c.ts", "src/ui/d.ts")]
+        texts = {"package.json": "{}"}
+        self.assertEqual(facts.source_roots(files, texts).get("src/core"), "core/")
+        self.assertIsNone(facts.source_roots(files, texts, 0.8).get("src/core"))
 
     def test_labelled_roots_and_existing_roots_are_not_split(self):
         roots = {"": "", "svc": "svc", "web": "", "web/src": ""}
