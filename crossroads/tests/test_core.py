@@ -473,6 +473,13 @@ class ApiTests(unittest.TestCase):
         go_vocabulary = [s["id"] for s in self.open(file="src/main.go", unit="run", smells=[])["vocabulary"]]
         self.assertNotIn("interleaved_error_checks", go_vocabulary)
         self.assertIn("if_ladder", go_vocabulary)
+        self.assertEqual(api.smell_vocabulary({"file": "src/main.go"}, self.env)["smells"],
+                         api.vocabulary(load_catalog(load_config(self.project, self.env), self.project), "go"))
+        (self.project / ".crossroads").mkdir(exist_ok=True)
+        (self.project / ".crossroads" / "config.toml").write_text('[catalog]\ndir = "no-such-catalog"\n')
+        broken = api.smell_vocabulary({}, self.env)
+        self.assertEqual(broken["status"], "error")
+        (self.project / ".crossroads" / "config.toml").unlink()
         opened = self.open(smells=[{"id": "other:flag-argument", "quote": "def quote(order, customer, db):"}])
         self.assertEqual((opened["catalog"]["entry"], opened["briefs"]["catalog"]), (None, None))
         extra = api.judge_case({"case_id": opened["case_id"], "open_proposal": proposal(), "catalog_proposal": proposal()}, self.env)

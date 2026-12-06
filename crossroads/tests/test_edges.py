@@ -376,8 +376,12 @@ class McpServerTests(unittest.TestCase):
         self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
         self.assertEqual(self.rpc("ping")["result"], {})
         listed = self.rpc("tools/list")["result"]["tools"]
-        self.assertEqual([t["name"] for t in listed], ["open_case", "judge_case", "choose", "close_case", "decision_log"])
-        self.assertIn("- if_ladder:", listed[0]["description"])
+        self.assertEqual([t["name"] for t in listed], ["open_case", "vocabulary", "judge_case", "choose", "close_case", "decision_log"])
+        # The description is loaded in every session, so it names the ids and their languages but leaves the cues to vocabulary.
+        self.assertIn("\n- if_ladder\n", listed[0]["description"])
+        self.assertIn("\n- wide_try (typescript only)\n", listed[0]["description"])
+        self.assertIn("- other:<kebab-name>:", listed[0]["description"])
+        self.assertNotIn("4 or more branches", listed[0]["description"])
         for tool in listed:
             self.assertEqual(tool["inputSchema"]["type"], "object")
 
@@ -399,6 +403,23 @@ class McpServerTests(unittest.TestCase):
         self.assertEqual(closed["status"], "closed")
         is_error, log = self.call("decision_log", {})
         self.assertEqual(log["summary"]["decisions"], 1)
+
+    def test_vocabulary_gives_the_cues_and_filters_by_the_file_language(self):
+        is_error, every = self.call("vocabulary", {})
+        self.assertFalse(is_error)
+        self.assertEqual((every["status"], every["language"]), ("ok", None))
+        self.assertTrue(every["catalog_version"])
+        cues = {s["id"]: s["cue"] for s in every["smells"]}
+        self.assertIn("4 or more branches", cues["lookup_switch"])
+        self.assertIn("wide_try", cues)
+        self.assertIn("other:<kebab-name>", every["other"])
+        is_error, python = self.call("vocabulary", {"file": "pricing.py"})
+        ids = [s["id"] for s in python["smells"]]
+        self.assertEqual(python["language"], "python")
+        self.assertIn("lookup_switch", ids)
+        self.assertNotIn("wide_try", ids)
+        _, typescript = self.call("vocabulary", {"file": "src/app.ts"})
+        self.assertIn("wide_try", [s["id"] for s in typescript["smells"]])
 
     def test_protocol_errors_do_not_kill_the_server(self):
         self.send("this is not json")

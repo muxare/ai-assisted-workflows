@@ -79,7 +79,7 @@ flowchart TD
 
 **Smells and entries are scoped by language.** Since 2026-12-03 a smell can carry the same `languages` list that entries already had, and in both places an empty or missing list means every language. The list is an allow-list rather than an exclusion list, so that smells and entries are scoped by one rule that reads the same way everywhere; the cost is that a smell kept away from one language has to name the others, and a language the list does not name, such as Java or Rust, loses that smell too. The first use is Go: `interleaved_error_checks` and `manual_collection_loop` list Python, TypeScript and C# only, because in Go a run of `if err != nil` checks and a loop that appends are the shapes the Go guides prescribe, and the cards they point to would steer a Go unit away from its own idiom (see "Existing entries that fit some languages badly" in `crossroads-style-catalog.md`).
 
-A catalog smell that an observer reports for a language it does not list is not dropped, because the observer did see something real and the open track can still judge whether it matters there. Grounding keeps it as `other:<id in kebab case>`, for example `other:interleaved-error-checks`, with the weight of an out-of-catalog smell, `in_catalog` false and an `outside_languages` field naming the catalog id it came from, so it reaches the open track only and points at no entry. Rewriting the id, rather than keeping the catalog id with a flag, means every later step, from the candidate mapping to the log's count of smells outside the catalog, already treats it correctly without knowing about languages. The vocabulary in the `open_case` tool description is the same for every unit, because it is built once when the server lists its tools, so it marks a scoped smell with its languages instead of leaving it out; the vocabulary returned with a malformed `open_case` call does know the file and lists only the smells offered for its language.
+A catalog smell that an observer reports for a language it does not list is not dropped, because the observer did see something real and the open track can still judge whether it matters there. Grounding keeps it as `other:<id in kebab case>`, for example `other:interleaved-error-checks`, with the weight of an out-of-catalog smell, `in_catalog` false and an `outside_languages` field naming the catalog id it came from, so it reaches the open track only and points at no entry. Rewriting the id, rather than keeping the catalog id with a flag, means every later step, from the candidate mapping to the log's count of smells outside the catalog, already treats it correctly without knowing about languages. The vocabulary in the `open_case` tool description is the same for every unit, because it is built once when the server lists its tools, so it marks a scoped smell with its languages instead of leaving it out. It lists only the ids, because it is loaded in every session; the cues come from the `vocabulary` tool, which reads them from the catalog the repository loads and, given the unit's file, lists only the smells offered for its language, as does the vocabulary returned with a malformed `open_case` call.
 
 The unit's language label comes from its file extension in `ground.py`, and JavaScript files (`.js`, `.jsx`, `.mjs` and `.cjs`) keep the label `javascript` on the case. For catalog scoping alone, `config.catalog_language` reads `javascript` as `typescript`, because the TypeScript entries apply to JavaScript unchanged or nearly so, and listing both names on every entry would make it easy to forget one. That table is the only place the alias lives, and the catalog loader refuses a `languages` list that names `javascript`, since such an entry could never match.
 
@@ -148,7 +148,7 @@ Jev's `confidence` is still recorded on the verdict, the entry pick and the log,
 ```
 .claude-plugin/plugin.json       manifest
 .claude-plugin/marketplace.json  the folder doubles as a local marketplace
-.mcp.json                        core server: open_case, judge_case, choose, close_case, decision_log
+.mcp.json                        core server: vocabulary, open_case, judge_case, choose, close_case, decision_log
 skills/smell/SKILL.md            the six steps
 skills/log/SKILL.md              reads the decision log
 agents/open-track.md             free proposal, read-only
@@ -161,7 +161,7 @@ catalog/cards/*.md               fits when, steps, traps, done when
 lib/crossroads/                  pure: ground, tracks, judge, card, stats, measure, nudge, announce
                                  shell: api, jev, store, config
 scripts/                         mcp_server.py, crossroads.py, nudge.py, announce.py
-tests/                           127 tests, no network
+tests/                           140 tests, no network
 ```
 
 Every step is a pure function between two shell calls, as in the other tools: `packet()` → decider → `decide()`.
@@ -184,7 +184,7 @@ This section was last brought in line with the evidence on 2026-11-30, for versi
 
 **Verified**
 
-- 127 tests, no network, one of them skipped when `typesafe-sdk` is not installed: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook scripts as subprocesses, and the MCP server as a subprocess.
+- 140 tests, no network, one of them skipped when `typesafe-sdk` is not installed: grounding, mapping, the entry pick, the proposal form, blindness, order, the verdict rules, merging, the card, every gate in the four calls, the log statistics, the measure for Python, TypeScript, C# and Go, the hook scripts as subprocesses, and the MCP server as a subprocess.
 - The Jev adapter and `typesafe-sdk` 0.7.6 send the same request body to a local System One endpoint. Retries on 503, a hard stop on 401, and a missing or mistyped answer are tested.
 - The MCP server completes a handshake, tool listing and tool calls with the official `mcp` Python client 2.3.0.
 - `claude plugin validate --strict` passed on Claude Code 2.1.332 for version 0.1.0. A marketplace install of 0.1.0 loaded 2 skills, 3 agents, 1 hook and 1 MCP server, at about 400 tokens always-on. Version 0.1.1, which adds two hook entries, passed `--strict` again on 2026-11-30, with only an ICON_MISSING warning.

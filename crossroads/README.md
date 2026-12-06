@@ -145,7 +145,7 @@ The catalog is data: `catalog/catalog.toml` holds the smell vocabulary and the e
 ```
 .claude-plugin/plugin.json     manifest
 .claude-plugin/marketplace.json  lets the folder be added as a local marketplace
-.mcp.json                      the core server: open_case, judge_case, choose, close_case, decision_log
+.mcp.json                      the core server: vocabulary, open_case, judge_case, choose, close_case, decision_log
 skills/smell, skills/log       the two commands
 agents/                        open-track, by-the-book, blind-judge
 hooks/hooks.json               the note after an edit, the line when Jev or an agent is asked
