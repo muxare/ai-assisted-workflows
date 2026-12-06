@@ -107,7 +107,9 @@ Spares, all weaker: `packages/agents/src/tools/mcp-adapter.ts:McpAdapterToolCall
 
 ### Before running in digital-mentor
 
-The repository is on `feat/digital-mentor-build` with one commit (`30a73c0`, 2026-11-16), no remote, and 66 uncommitted changes on 2026-12-06, mostly a move of document tools from `apps/mcp-document` into `packages/documents` and new READMEs. The files of D and E are unchanged in the working tree, but the skill runs the tests and the decision is committed with the refactoring, so the pending work should be committed first, on its own, by the person who owns it. Then:
+The repository is on `feat/digital-mentor-build` with one commit (`30a73c0`, 2026-11-16), no remote, and 66 uncommitted changes on 2026-12-06, mostly a move of document tools from `apps/mcp-document` into `packages/documents` and new READMEs. The files of D and E are unchanged in the working tree, but the skill runs the tests and the decision is committed with the refactoring, so the pending work should be committed first, on its own, by the person who owns it.
+
+Update the installed plugin before the run. The plugin was raised to `0.4.0` on 2026-12-06 so that an update picks up PR #16, which shortens the `open_case` description to smell ids and serves the cues through the `vocabulary` tool. The cache is keyed by version, so an install left at `0.3.0` would keep the full-cue description. Run step 1 of "Before the first run" with `0.4.0` in the cache path; the catalog is unchanged and should still print `version = "2026-12-03.1"`. Then:
 
 ```sh
 cd ~/source/repos/digital-mentor && git switch -c chore/crossroads-item10-runs
@@ -119,7 +121,7 @@ claude
 /crossroads:smell packages/evals/src/offline/script-helpers.ts:toolCalls
 ```
 
-Check the case for catalog `2026-12-03.1` and plugin `0.3.0`, as above, and commit `.crossroads/decisions.jsonl` with the refactoring. The progress script above works from digital-mentor too, run in that repository.
+Check the case for catalog `2026-12-03.1` and plugin `0.4.0`, and commit `.crossroads/decisions.jsonl` with the refactoring. The progress script above works from digital-mentor too, run in that repository.
 
 ## When the target is reached
 
