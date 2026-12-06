@@ -25,8 +25,7 @@ def _vocabulary() -> str:
         smells = api.vocabulary(load_catalog(load_config(project), project))
     except (ConfigError, OSError) as error:
         return f"(the catalog could not be loaded: {error})"
-    return "\n".join(f"- {s['id']}" + (f" ({', '.join(s['languages'])} only)" if "languages" in s else "") + f": {s['cue']}"
-                     for s in smells)
+    return "\n".join(f"- {s['id']}" + (f" ({', '.join(s['languages'])} only)" if "languages" in s else "") for s in smells)
 
 
 def tools() -> list[dict]:
@@ -37,7 +36,7 @@ def tools() -> list[dict]:
                 "Step 1 of a crossroads decision. Call it after you have read one function or class and seen smells in it. "
                 "It checks each quote against the file, picks the catalog entry for the catalog track, and returns one brief "
                 "per track. A smell whose quote is not in the unit is dropped.\n\n"
-                "Smell ids (closed vocabulary):\n" + _vocabulary() + "\n"
+                "Smell ids (closed vocabulary; the vocabulary tool returns the cue that says when each applies):\n" + _vocabulary() + "\n"
                 "- other:<kebab-name>: a smell outside this list, for example other:feature-envy. It reaches the open track only, "
                 "as does a smell marked for other languages than the unit's."
             ),
@@ -63,6 +62,14 @@ def tools() -> list[dict]:
                     "task": {"type": "string", "description": "What the session is working on, in one sentence. Optional."},
                 },
                 "required": ["file", "unit", "smells"],
+            },
+        },
+        {
+            "name": "vocabulary",
+            "description": "The smell ids open_case accepts, each with the cue that says when it applies, from this repository's catalog.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {"file": {"type": "string", "description": "Path of the unit's file. Optional: limits the list to the smells offered for its language."}},
             },
         },
         {
@@ -127,7 +134,7 @@ def tools() -> list[dict]:
     ]
 
 
-CALLS = {"open_case": api.open_case, "judge_case": api.judge_case, "choose": api.choose,
+CALLS = {"open_case": api.open_case, "vocabulary": api.smell_vocabulary, "judge_case": api.judge_case, "choose": api.choose,
          "close_case": api.close_case, "decision_log": api.decision_log}
 
 

@@ -2,7 +2,7 @@
 name: smell
 description: Decide what to do about a code smell in one function or class. Two proposals are written in parallel, one from the fixed catalog and one from open knowledge, Jev judges them blind, and the user (a person or an agent) chooses before any code changes. Use when the user asks what to do about smelly or hard-to-follow code, asks for a refactoring suggestion or a second opinion on one, says "crossroads" or "smell", or when a crossroads note has pointed at a unit and the task is at a stopping point.
 argument-hint: "[path[:symbol]] [--chooser human|agent|handoff]"
-allowed-tools: mcp__plugin_crossroads_core__open_case mcp__plugin_crossroads_core__judge_case mcp__plugin_crossroads_core__choose mcp__plugin_crossroads_core__close_case mcp__plugin_crossroads_core__decision_log
+allowed-tools: mcp__plugin_crossroads_core__vocabulary mcp__plugin_crossroads_core__open_case mcp__plugin_crossroads_core__judge_case mcp__plugin_crossroads_core__choose mcp__plugin_crossroads_core__close_case mcp__plugin_crossroads_core__decision_log
 ---
 
 # Crossroads: one smell, two proposals, one choice
@@ -15,9 +15,11 @@ Run the six steps in order. Change no code before step 5 returns a brief.
 
 Take the target from the arguments. With no arguments, use the function or class the task is in now. One unit per run.
 
+Call `vocabulary` with the unit's file. It returns the smell ids for the file's language, each with the cue that says when it applies; read the cues there. If it returns an error, report it and stop: without the cues the smells cannot be named.
+
 Read the unit. List at most four smells you can see in it. For each one give:
 
-- `id`: an id from the vocabulary in the `open_case` tool description. For a smell that is not listed, use `other:<kebab-name>`, for example `other:feature-envy` or `other:primitive-obsession`.
+- `id`: an id from the `vocabulary` result. For a smell that is not listed, use `other:<kebab-name>`, for example `other:feature-envy` or `other:primitive-obsession`.
 - `quote`: one line copied exactly from the unit. A quote that is not in the file is dropped.
 - `note`: what the smell costs here, in one sentence.
 

@@ -1,4 +1,4 @@
-"""The four calls a chooser makes: open_case, judge_case, choose, close_case. Plus the log and a self-check.
+"""The four calls a chooser makes: open_case, judge_case, choose, close_case. Plus the vocabulary, the log and a self-check.
 
 Shell: this module reads files, calls the decider and writes the case and the log. Every rule it applies
 lives in a pure module (ground, tracks, judge, card, stats).
@@ -140,6 +140,23 @@ def vocabulary(catalog, lang: str | None = None) -> list[dict]:
     """The smell ids an observer may report: every one, or only those offered for `lang`."""
     return [{"id": s.id, "cue": s.cue, **({"languages": list(s.languages)} if s.languages else {})}
             for s in catalog.smells.values() if lang is None or s.offered(lang)]
+
+
+def smell_vocabulary(args: dict | None = None, env: dict | None = None) -> dict:
+    """The vocabulary with its cues, from the catalog this repository loads; only the smells for `file`'s language when given."""
+    try:
+        env, project, cfg = _setup(env)
+        catalog = load_catalog(cfg, project)
+        file = str((args or {}).get("file") or "")
+        lang = ground.language(file) if file else None
+        return {"status": "ok", "catalog_version": catalog.version or None, "language": lang,
+                "smells": vocabulary(catalog, lang),
+                "other": "other:<kebab-name> names a smell outside this list; it reaches the open track only, "
+                         "as does a smell marked for other languages than the unit's."}
+    except Fail as error:
+        return _fail(str(error))
+    except OSError as error:
+        return _fail(f"the catalog could not be loaded: {error}")
 
 
 def judge_case(args: dict, env: dict | None = None) -> dict:
