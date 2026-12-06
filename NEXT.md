@@ -13,4 +13,4 @@ The plan is `crossroads/docs/crossroads-plan.md`; its "Status" section says wher
 Waiting on you:
 
 - Commit the pending work in `~/source/repos/digital-mentor` (66 uncommitted changes on `feat/digital-mentor-build` on 2026-12-06). The unused branch `chore/crossroads-item10-runs` in relai-board can be deleted.
-- Review and merge PRs #13, #14 and #15. Before #13 lands, the new component split should be re-checked with `survey-facts --no-write` on the private Python and C# repositories that prompted it.
+- Review and merge PRs #13, #14 and #15, in any order (they merge cleanly in all six orders). The split check for #13 ran on 2026-12-06: SwedPaper goes from 3 to 9 components with the default `split_share`; SkandiaFastigheterDriftvy stays at 13 by default and reaches 50 components, 93 edges and 4 cycles with `component_depth = 2`, tested in memory only. SwedPaper and SkandiaFastigheterDriftvy are read-only for this work: no config or other file is added to them. After #13 merges, record the check and move the "Groundwork" and "Machinery" notes from the plan into `crossroads/docs/crossroads-plan-log.md`.
