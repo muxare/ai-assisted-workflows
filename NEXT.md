@@ -13,5 +13,5 @@ The plan is `crossroads/docs/crossroads-plan.md`; its "Status" section says wher
 
 Waiting on you:
 
-- Item 11: approve the first live night run (it pushes a branch and opens a draft PR in relai-board), and later the launchd job. Commit and PR of `feat/crossroads-night-runner` also wait on you.
+- Item 11: approve the first live night run (it pushes a branch and opens a draft PR in relai-board), and later the launchd job. Review and merge of PR #20 (`feat/crossroads-night-runner`) also wait on you.
 - Commit the pending work in `~/source/repos/digital-mentor` (66 uncommitted changes on `feat/digital-mentor-build` on 2026-12-06). The unused branch `chore/crossroads-item10-runs` in relai-board can be deleted.
