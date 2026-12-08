@@ -124,6 +124,21 @@ Every choice is appended to `.crossroads/decisions.jsonl` in the repository: the
 - which open-track techniques keep winning, which are candidates for the catalog
 - which smells outside the vocabulary keep turning up
 
+## Night run
+
+`scripts/night.py` uses the plugin unattended. Started once an hour during the night, it takes one hot unit from the survey's hotspots, runs `claude -p "/crossroads:smell <file>:<unit> --chooser agent"` in a fresh worktree of the default branch, checks the result itself and opens a **draft** pull request when the case was applied, the tests pass in the runner's own run as well, and nothing under `.github/`, CI configuration or `.crossroads/` changed. It never merges and never pushes anything but its own `night/crossroads-*` branch; closing the pull request is how a decision is rejected.
+
+```sh
+cp night.example.toml ~/.crossroads/night.toml                 # then edit the [[repos]] entries
+python3 scripts/night.py next-unit --repo ~/source/repos/relai-board --all   # what a run would take, read-only
+python3 scripts/night.py run --dry-run                           # everything locally, the commit included; nothing pushed
+python3 scripts/night.py run                                     # one live run: push and a draft pull request
+python3 scripts/night.py launchd > ~/Library/LaunchAgents/local.crossroads.night.plist
+launchctl load ~/Library/LaunchAgents/local.crossroads.night.plist   # every hour from 01:05 to 06:05
+```
+
+The session runs with `--permission-mode dontAsk` and may use only the read and edit tools, subagents, the crossroads tools and the configured test command. Each run writes to `~/.crossroads/night/<repo>/`: `ledger.jsonl` (one line per run), `runs/<night>.md` (a table to read in the morning), `cases/` (the case files) and `work/` (kept worktrees and the session output). Night decisions stay out of the repository's `.crossroads/decisions.jsonl`, so parallel pull requests do not conflict there; the pull request body carries the card, the choice and its reason. A run does nothing while another holds the lock, once `max_per_night` or `max_open_prs` is reached, or after `max_failures_in_a_row` failures that night. The launchd job inherits no shell profile, so `launchd` writes the current `PATH` into the plist; set `TYPESAFE_API_KEY` under `EnvironmentVariables` there if Jev should judge, or the blind-judge stand-in does. The Mac must be awake.
+
 ## Survey facts
 
 `python3 scripts/crossroads.py survey-facts` is the first step toward the survey mode: it collects facts and judges nothing. It lists the files git tracks in the project (or walks the folder when it is not a repository), skips the globs under `[survey] exclude`, and extracts imports for Python, TypeScript and JavaScript, C# and Go. From those it builds the component graph with its cycles and, per component, fan-in, fan-out, instability, abstractness and distance from the main sequence. It reads deployables, data stores, external services and entry points from build and deploy files, and churn and co-change from one pass over `git log`. Hotspots are churn times cognitive complexity, ranked within each language only, because Python's complexity comes from the syntax tree and the other languages' from text. It also reports, per language, how many imports resolved, so a language whose imports mostly fail to resolve can be left out of the picture.
@@ -150,10 +165,11 @@ skills/smell, skills/log       the two commands
 agents/                        open-track, by-the-book, blind-judge
 hooks/hooks.json               the note after an edit, the line when Jev or an agent is asked
 catalog/                       20 smells, 15 entries, one card per entry
-lib/crossroads/                pure: ground, tracks, judge, multicall, card, stats, measure, nudge, announce, facts, graph
+lib/crossroads/                pure: ground, tracks, judge, multicall, card, stats, measure, nudge, announce, facts, graph, night
                                shell: api, jev, store, config, history, survey
 scripts/                       mcp_server.py, crossroads.py, nudge.py, announce.py, jev_probe.py (plan item 5),
-                               jev_multicall.py (plan item 9)
+                               jev_multicall.py (plan item 9), night.py (plan item 11)
+night.example.toml             the night run's configuration, copied to ~/.crossroads/night.toml
 tests/                         unit tests and small fixture repositories, no network
 ```
 

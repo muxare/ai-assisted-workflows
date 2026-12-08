@@ -1,0 +1,20 @@
+# The crossroads night run. Copy to ~/.crossroads/night.toml and edit; it lives outside every repository.
+# Plan item 11 in docs/crossroads-plan.md says why the run works the way it does.
+
+home = "~/.crossroads/night"    # ledger, case files, run logs, worktrees and launchd logs, one folder per repository
+budget_usd = 5.0                # --max-budget-usd for one claude session
+max_turns = 200                 # --max-turns for one claude session
+timeout_min = 50                # a session that runs longer is stopped, so hourly runs do not pile up
+max_failures_in_a_row = 2       # after this many failed runs in one night, the rest of the night does nothing
+cooldown_days = 90              # a unit with a decision in the repository's record this recent is skipped
+keep_days = 3                   # worktrees kept for inspection (failures, dry runs) are removed after this
+lock_stale_hours = 3            # a lock older than this is taken over
+
+[[repos]]
+path = "~/source/repos/relai-board"     # a local clone; the run works in its own worktree, never in this checkout
+test_command = "npm test"               # what the session runs when the skill says to run the tests
+check_commands = ["npm run lint", "npm run build"]   # also run by the session, then all again by the runner, as CI does
+setup_command = "npm ci --prefer-offline --no-audit --no-fund"   # runs in the fresh worktree before the session
+max_open_prs = 3                        # no run while this many night pull requests are open
+max_per_night = 3                       # pull requests (or dry-run commits) per night
+languages = []                          # empty: every language the survey ranks
